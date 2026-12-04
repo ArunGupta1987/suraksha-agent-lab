@@ -90,8 +90,8 @@ function Trace(el) {
   const raw = (o) => h("details", {}, h("summary", {}, "raw data"), h("pre", {}, JSON.stringify(o, null, 2)));
   return { el, clear: () => el.replaceChildren(), onEvent(ev) {
     switch (ev.type) {
-      case "user": row("user", ev.followup ? "FOLLOW-UP" : "GOAL", ev.text); break;
-      case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent the conversation so far (${ev.messages} messages) and the list of ${ev.tools} tools it may use. About ${ev.tokens.toLocaleString()} tokens.`))); el.scrollTop = el.scrollHeight; break;
+      case "user": if (!ev.followup && ev.system) row("sys", "SYSTEM", h("details", {}, h("summary", {}, "The agent's instructions, written by the developer and sent before the goal on every call. Click to read."), h("pre", {}, ev.system))); row("user", ev.followup ? "FOLLOW-UP" : "GOAL", ev.text); break;
+      case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent ${ev.messages} messages (${ev.messages <= 2 ? "the instructions and the goal" : "the instructions, the goal, and every tool request and result so far"}) and the list of ${ev.tools} tools it may use. About ${ev.tokens.toLocaleString()} tokens.`))); el.scrollTop = el.scrollHeight; break;
       case "think": row("think", "THINK", md(ev.text)); break;
       case "tool_call": row("call", "ACT", h("div.line", {}, h("code", {}, ev.call.name), h("span.kind." + (S.TOOLS[ev.call.name]?.kind || "read"), {}, S.TOOLS[ev.call.name]?.kind === "write" ? "changes the world" : "read-only"), ev.parallel && h("span.kind", {}, "in parallel")), h("div.args", {}, argText(ev.call.args) || "no arguments")); break;
       case "retry": row("err", "RETRY", `${ev.call.name} failed (${ev.error}). Attempt ${ev.attempt} of 3; waiting ${ev.wait} ms.`); break;
