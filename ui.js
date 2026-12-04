@@ -15,6 +15,47 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const short = (o, n = 110) => { const s = JSON.stringify(o); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+// Live models answer in markdown. Render the common parts (headings, lists, bold) as real elements; never as raw HTML.
+function md(text) {
+  let t = String(text ?? "");
+  if (!/\n/.test(t.trim())) t = t.replace(/\s+(#{1,4} )/g, "\n$1").replace(/\s+- (?=\*\*|[A-Z₹])/g, "\n- ").replace(/\s+(\d+\. )(?=\*\*)/g, "\n$1"); // some answers arrive on one line
+  const inline = (line) => line.split(/\*\*(.+?)\*\*/g).map((x, i) => (i % 2 ? h("b", {}, x) : x));
+  const out = h("div.md"); let list = null;
+  for (const raw of t.split("\n")) {
+    const line = raw.trim(); let m;
+    if (!line) { list = null; continue; }
+    if ((m = /^#{1,4}\s+(.*)$/.exec(line))) { list = null; out.append(h("h4", {}, inline(m[1].replace(/:$/, "")))); continue; }
+    if ((m = /^(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line))) { const tag = m[1] ? "ol" : "ul"; if (!list || list.tagName.toLowerCase() !== tag) out.append((list = h(tag))); list.append(h("li", {}, inline(m[2]))); continue; }
+    list = null; out.append(h("p", {}, inline(line)));
+  }
+  return out;
+}
+// One plain-English line for each tool result, so the trace reads as a story. The raw data stays one click away.
+const km1 = (n) => (n == null ? "?" : n);
+function say(name, r) {
+  if (r.error) return r.error;
+  const src = r.source ? ` (${r.source})` : "";
+  switch (name) {
+    case "get_application": return `${r.address}. Sum insured ${S.inr(r.sum_insured)}; ${r.construction?.replace(/_/g, " ")}, built ${r.year_built}; ${r.floor} floor.`;
+    case "get_elevation": return `${r.elevation_m} m above sea level${src}`;
+    case "get_rainfall_history": return `Wettest day ${r.wettest_day?.mm} mm on ${r.wettest_day?.date}; ${r.days_over_100mm} days over 100 mm; ${r.days_over_42C_per_year} days a year above 42 °C${src}`;
+    case "get_quake_history": return r.strongest ? `${r.count} quakes of M4.5+ within 300 km. Strongest: M${r.strongest.mag} on ${r.strongest.date}, ${r.strongest.distance_km} km away${src}` : `No quakes of M4.5+ within 300 km${src}`;
+    case "get_seismic_zone": return `Seismic zone ${r.zone} (nearest listed city: ${r.nearest_city})`;
+    case "get_cyclone_history": return r.within_150km ? `${r.within_150km} cyclone track(s) within 150 km: ${r.events.map((e) => `${e.name} (${e.date.slice(0, 4)}, ${e.closest_km} km away)`).join(", ")}` : "No cyclone tracks within 150 km";
+    case "inspect_site_imagery": return `${r.findings.length} finding(s): ${r.findings.map((f) => f.label).join("; ")}`;
+    case "search_guidelines": return r.passages.length ? r.passages.map((g) => `${g.id}: ${g.title}`).join("; ") : "No matching guideline";
+    case "get_customer_history": return r.claims?.length ? `Past claims: ${r.claims.map((c) => `${c.year} ${c.peril}, ${S.inr(c.paid)}`).join("; ")}` : "No past claims";
+    case "get_portfolio_exposure": return `${r.coastal_policies.length} coastal policies in ${r.taluka}, ${S.inr(r.coastal_sum_insured)} insured, against a limit of ${S.inr(r.limit)}`;
+    case "price_policy": return `${S.inr(r.total_premium)} a year (quote ${r.quote_id}, confidence ${r.confidence})` + (r.referral?.length ? `. Needs approval: ${r.referral.join("; ")}` : "");
+    case "bind_policy": return r.duplicate ? `Already bound as ${r.policy_no}. No second policy was created.` : `Policy ${r.policy_no} issued`;
+    case "send_quote_email": return "Quote emailed (simulated)";
+    case "submit_plan": return `Plan recorded: ${r.steps} steps`;
+    case "revise_plan": return `Plan revised: ${r.steps} steps`;
+    case "request_human_review": return "Sent to a human underwriter";
+    default: return short(r);
+  }
+}
+const argText = (a) => Object.entries(a || {}).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ");
 const app = { pid: localStorage.getItem("suraksha.pid") || "P1", pace: "fast", run: null, cleanup: [], pending: [], stepQ: [] };
 const nextStep = () => { $("#stepBtn").hidden = true; app.stepQ.splice(0).forEach((f) => f()); };
 
@@ -43,19 +84,19 @@ const check = (label, on, onchange) => { const i = h("input", { type: "checkbox"
 function Trace(el) {
   el.classList.add("trace");
   const row = (kind, label, ...body) => { el.append(h("div.row." + kind, {}, h("span.badge", {}, label), h("div.body", {}, ...body))); el.scrollTop = el.scrollHeight; };
-  const json = (o) => h("details", {}, h("summary", {}, short(o)), h("pre", {}, JSON.stringify(o, null, 2)));
+  const raw = (o) => h("details", {}, h("summary", {}, "raw data"), h("pre", {}, JSON.stringify(o, null, 2)));
   return { el, clear: () => el.replaceChildren(), onEvent(ev) {
     switch (ev.type) {
       case "user": row("user", ev.followup ? "FOLLOW-UP" : "GOAL", ev.text); break;
-      case "llm_request": row("req", "ASK MODEL", `call ${ev.step}: ${ev.messages} messages and ${ev.tools} tool schemas, about ${ev.tokens.toLocaleString()} tokens`); break;
+      case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent the conversation so far (${ev.messages} messages) and the list of ${ev.tools} tools it may use. About ${ev.tokens.toLocaleString()} tokens.`))); el.scrollTop = el.scrollHeight; break;
       case "think": row("think", "THINK", ev.text); break;
-      case "tool_call": row("call", "ACT", h("code", {}, ev.call.name), h("span.kind." + (S.TOOLS[ev.call.name]?.kind || "read"), {}, S.TOOLS[ev.call.name]?.kind === "write" ? "changes the world" : "read-only"), ev.parallel && h("span.kind", {}, "in parallel"), json(ev.call.args)); break;
+      case "tool_call": row("call", "ACT", h("div.line", {}, h("code", {}, ev.call.name), h("span.kind." + (S.TOOLS[ev.call.name]?.kind || "read"), {}, S.TOOLS[ev.call.name]?.kind === "write" ? "changes the world" : "read-only"), ev.parallel && h("span.kind", {}, "in parallel")), h("div.args", {}, argText(ev.call.args) || "no arguments")); break;
       case "retry": row("err", "RETRY", `${ev.call.name} failed (${ev.error}). Attempt ${ev.attempt} of 3; waiting ${ev.wait} ms.`); break;
       case "gate": row("gate", "PAUSED", h("code", {}, ev.call.name), " is waiting for a human. ", ev.reasons.join("; ")); break;
       case "gate_decision": row("human", "HUMAN", `${ev.decision.action} by ${ev.decision.by}` + (ev.decision.note ? `: ${ev.decision.note}` : "")); break;
       case "notify": row("human", "NOTIFY", h("code", {}, ev.call.name), " ran on its own and was added to the review queue."); break;
-      case "tool_result": row(ev.result.error ? "err" : "obs", "OBSERVE", h("code", {}, ev.call.name), json(ev.result)); break;
-      case "answer": row("answer", "ANSWER", ev.text); break;
+      case "tool_result": row(ev.result.error ? "err" : "obs", "OBSERVE", h("div.line", {}, h("code", {}, ev.call.name)), h("div.said", {}, say(ev.call.name, ev.result)), raw(ev.result)); break;
+      case "answer": row("answer", "ANSWER", md(ev.text)); break;
       case "cap": row("err", "STOPPED", `Iteration cap reached after ${ev.maxSteps} model calls. The loop was cut off by our code.`); break;
       case "error": row("err", "ERROR", ev.message, " Switch Model to Replay to carry on."); break;
     }
@@ -243,5 +284,5 @@ function boot() {
   dlg.addEventListener("close", () => { if (dlg.returnValue === "save") { keys.forEach((k) => (S.settings[k] = $("#" + k).value.trim())); S.saveSettings(); } });
   addEventListener("hashchange", render); render();
 }
-window.UI = { h, $, app, pace, startRun, stopRun, runBtn, check, toast, short, Trace, Meter, MapPanel, Evidence, Receipt, Photo, Console, Inbox, GraphView, StateView, DEMOS, render, boot, sparkSVG };
+window.UI = { md, say, h, $, app, pace, startRun, stopRun, runBtn, check, toast, short, Trace, Meter, MapPanel, Evidence, Receipt, Photo, Console, Inbox, GraphView, StateView, DEMOS, render, boot, sparkSVG };
 })();

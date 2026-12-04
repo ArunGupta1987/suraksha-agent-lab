@@ -25,7 +25,7 @@ DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: wh
     };
     const ro = new ResizeObserver(draw); ro.observe(fig); app.cleanup.push(() => ro.disconnect());
     S.referenceArgs(pid, false).then((a) => { truth = S.priceQuote(a).total_premium; truthEl.textContent = `Black line: the calculator on real evidence, ${inr(truth)}.`; draw(); });
-    const ask = (n) => async (signal) => { for (let i = 0; i < n && !signal.aborted; i++) { let t; try { t = await S.chat(prompt, { script: "jar", propertyId: pid }); } catch (e) { t = "Error: " + e.message; } const v = parse(t); vals.push(v); list.append(h("li", {}, t, v == null && h("em", {}, " (no figure given)"))); draw(); } };
+    const ask = (n) => async (signal) => { for (let i = 0; i < n && !signal.aborted; i++) { let t; try { t = await S.chat(prompt, { script: "jar", propertyId: pid }); } catch (e) { t = "Error: " + e.message; } const v = parse(t); vals.push(v); list.append(h("li", {}, UI.md(t), v == null && h("em", {}, " (no figure given)"))); draw(); } };
     const limits = [["Frozen knowledge", "It knows nothing after its training cutoff and nothing private to us.", "Retrieval and memory", "demo-11"], ["No access", "It cannot query a database, call an API or look at a map.", "Tools", "demo-3"], ["Cannot act", "It only writes text. It can describe binding a policy; it cannot bind one.", "Tools behind human gates", "demo-7"], ["Stateless", "Every call starts from nothing. “Memory” is the app resending the history.", "State and checkpoints", "demo-12"], ["Probabilistic", "Same question, different answer. It is a guesser, not a calculator.", "Loops with guards", "demo-6"]];
     el.append(h("div.grid.two", {}, h("div.panel.col", {}, h("h3", {}, "A bare model, no tools"), h("p.muted", {}, prompt), bar(runBtn("Ask once", ask(1)), runBtn("Ask 5 times", ask(5), "")), list),
       h("div.col", {}, h("div.panel", {}, h("h3", {}, "Each dot is one answer"), fig, truthEl, h("p.muted", {}, "A model may also decline to guess. Both outcomes are the same limit: it has no way to know.")),
@@ -36,10 +36,10 @@ DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: wh
 DEMOS.push({ id: "demo-1", n: "1", short: "Agentic AI", concept: "Concept 1: agent = model + tools + loop", title: "Chatbot vs agent",
   watch: "Both get the same goal. The chatbot answers once. The agent decides what to look up, looks it up, and returns a priced quote with sources.",
   render(el, { pid, p }) {
-    const bot = h("p.muted", {}, "Not asked yet."), wrap = h("div"), con = Console(wrap, { pid, title: "Agent: a goal becomes an outcome" });
+    const bot = h("div", {}, h("p.muted", {}, "Not asked yet.")), wrap = h("div"), con = Console(wrap, { pid, title: "Agent: a goal becomes an outcome" });
     el.append(bar(runBtn("Give both the same goal", async (signal) => {
-      con.clear(); bot.textContent = "…";
-      S.chat(goal(pid) + " " + p.address, { script: "jar", propertyId: pid }).then((t) => (bot.textContent = t), (e) => (bot.textContent = "Error: " + e.message));
+      con.clear(); bot.replaceChildren(h("p.muted", {}, "…"));
+      S.chat(goal(pid) + " " + p.address, { script: "jar", propertyId: pid }).then((t) => bot.replaceChildren(UI.md(t)), (e) => bot.replaceChildren(h("p", {}, "Error: " + e.message)));
       await S.runAgent({ signal, propertyId: pid, goal: goal(pid), tools: BASIC }, con.onEvent);
     }), h("span.muted", {}, "Goal: " + goal(pid))),
       h("div.panel", { style: "margin-bottom:16px" }, h("h3", {}, "Chatbot: one question, one answer"), bot), wrap,

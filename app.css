@@ -43,7 +43,7 @@ h3 { font-size: 17px; margin-bottom: 8px; } h4 { font-size: 14px; margin-bottom:
 .row { display: grid; grid-template-columns: 82px 1fr; gap: 8px; align-items: start; font-size: 14.5px; }
 .badge { font: 600 11px/1 var(--mono); padding: 5px 4px; border-radius: 4px; text-align: center; background: #e8ebe2; margin-top: 2px; }
 .row.think .badge { background: var(--sea); } .row.call .badge { background: var(--ink); color: #fff; } .row.obs .badge { border: 1.5px solid var(--brown); color: var(--brown); background: #fff; }
-.row.answer .badge { background: var(--mag); color: #fff; } .row.answer .body { font-weight: 600; } .row.gate .badge { background: var(--brown); color: #fff; } .row.human .badge { border: 1.5px solid var(--mag); color: var(--mag); background: #fff; }
+.row.answer .badge { background: var(--mag); color: #fff; } .row.answer .body { font-weight: 400; } .row.gate .badge { background: var(--brown); color: #fff; } .row.human .badge { border: 1.5px solid var(--mag); color: var(--mag); background: #fff; }
 .row.err .badge { background: var(--red); color: #fff; } .row.err .body, .row.err summary { color: var(--red); } .row.req { color: #13242e99; font-size: 13px; } .row.think .body { font-style: italic; }
 .kind { font: 600 11px var(--mono); margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: #e8ebe2; } .kind.write { background: var(--mag); color: #fff; }
 details summary { cursor: pointer; font: 12.5px var(--mono); color: #13242ebb; overflow-wrap: anywhere; }
@@ -109,3 +109,9 @@ dialog { border: 0; border-radius: 12px; padding: 22px; max-width: min(520px, 94
   .grid.two, .grid.three { grid-template-columns: 1fr; } .lanes5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .row { grid-template-columns: 70px 1fr; } .lane { font-size: 12px; margin: 0 2px; } .msg pre { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* readable trace and markdown answers */
+.step { border-top: 1.5px solid var(--line); margin-top: 8px; padding-top: 8px; display: grid; gap: 2px; font-size: 13.5px; color: #13242ebb; } .step b { color: var(--ink); font-size: 14px; } .trace > .step:first-child { border-top: 0; margin-top: 0; }
+.row .line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .row .args { font: 13px/1.4 var(--mono); color: #13242ecc; margin-top: 2px; } .row .said { margin-top: 2px; } .row details summary { font-size: 12px; color: #13242e99; }
+.md { line-height: 1.5; } .md h4 { font-size: 15px; margin: 10px 0 2px; } .md h4:first-child { margin-top: 0; } .md p { margin: 4px 0; } .md ul, .md ol { margin: 4px 0 6px; padding-left: 22px; } .md li { margin: 2px 0; }
+.answers li .md p:first-child { margin-top: 0; }
