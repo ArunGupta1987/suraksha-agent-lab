@@ -14,10 +14,12 @@ DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: wh
   render(el, { pid, p }) {
     const prompt = `What is the annual home-insurance premium for this property? ${p.address}. Sum insured ${inr(p.sum_insured)}. Answer in one or two sentences with one rupee figure.`;
     const list = h("ol.answers"), fig = h("div.fig"), truthEl = h("p", { style: "font-weight:600" }), vals = []; let truth = null;
-    const parse = (t) => { const m = /(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)\s*(lakh|crore)?/i.exec(t); return m ? parseFloat(m[1].replace(/,/g, "")) * (/lakh/i.test(m[2] || "") ? 1e5 : /crore/i.test(m[2] || "") ? 1e7 : 1) : null; };
+    // Live answers restate the sum insured and often give a range ("₹8,000 to ₹20,000"): skip any figure that is not a plausible premium, average a range.
+    const parse = (t) => { const v = [...t.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)\s*(lakh|crore)?/gi)].map((m) => ({ x: parseFloat(m[1].replace(/,/g, "")) * (/lakh/i.test(m[2] || "") ? 1e5 : /crore/i.test(m[2] || "") ? 1e7 : 1), at: m.index, end: m.index + m[0].length })).filter((m) => m.x > 0 && m.x < p.sum_insured * 0.5);
+      return !v.length ? null : v[1] && /^\s*(to|and|–|-)\s*$/i.test(t.slice(v[0].end, v[1].at)) ? (v[0].x + v[1].x) / 2 : v[0].x; };
     const draw = () => {
-      const w = fig.clientWidth || 600, max = Math.max(truth || 0, ...vals.filter(Boolean), 1) * 1.15, x = (v) => 20 + (v / max) * (w - 40);
-      fig.innerHTML = `<svg><line x1="20" x2="${w - 20}" y1="100" y2="100" stroke="#13242e" stroke-width="1.5"/><text x="20" y="122" font-size="12">₹0</text><text x="${w - 20}" y="122" text-anchor="end" font-size="12">${inr(max)}</text>`
+      const w = fig.clientWidth || 600, max = Math.max(truth || 0, ...vals.filter(Boolean), 1) * 1.15, x = (v) => 24 + (v / max) * (w - 48);
+      fig.innerHTML = `<svg><line x1="24" x2="${w - 24}" y1="100" y2="100" stroke="#13242e" stroke-width="1.5"/><text x="24" y="122" font-size="12">₹0</text><text x="${w - 24}" y="122" text-anchor="end" font-size="12">${inr(max)}</text>`
         + vals.map((v, i) => (v == null ? "" : `<circle cx="${x(v)}" cy="${86 - (i % 3) * 16}" r="7" fill="#d6127e" fill-opacity=".8"/>`)).join("")
         + (truth ? `<line x1="${x(truth)}" x2="${x(truth)}" y1="26" y2="106" stroke="#13242e" stroke-width="3"/>` : "") + `</svg>`;
     };
