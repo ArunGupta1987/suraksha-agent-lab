@@ -187,7 +187,9 @@ async function execTool(call, cfg, emit) {
   const tool = TOOLS[name];
   if (!tool || !cfg.tools.includes(name)) return { error: `No such tool "${call.name}"` };
   if (call.args && typeof call.args === "object") call.args = Object.fromEntries(Object.entries(call.args).filter(([, v]) => v != null)); // live models send null for "not given"
-  try { validate(tool.parameters, call.args); } catch (e) { return { error: "Rejected by validation: " + e.message }; }
+  try { validate(tool.parameters, call.args); } catch (e) {
+    if (name !== call.name) return { error: `Rejected by validation: the form called "${call.name}" is really ${name}, which needs ${Object.keys(tool.parameters.properties).join(" and ")}. The vague form only offered a text box "x", so the model had to guess what to put in it, and your code cannot use the guess (${e.message}).` };
+    return { error: "Rejected by validation: " + e.message }; }
   const level = cfg.autonomy?.[name] || "auto";
   if (level === "block") return { error: `Blocked by policy: the agent may not call ${name}` };
   const reasons = [...(level === "approve" ? ["Autonomy dial: draft and wait for approval"] : []), ...(tool.gate && !cfg.gatesOff ? tool.gate(call.args) : [])];
