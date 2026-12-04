@@ -186,6 +186,7 @@ async function execTool(call, cfg, emit) {
   const name = cfg.lazy ? Object.keys(TOOLS).find((n) => TOOLS[n].lazy?.name === call.name) || call.name : call.name;
   const tool = TOOLS[name];
   if (!tool || !cfg.tools.includes(name)) return { error: `No such tool "${call.name}"` };
+  if (call.args && typeof call.args === "object") call.args = Object.fromEntries(Object.entries(call.args).filter(([, v]) => v != null)); // live models send null for "not given"
   try { validate(tool.parameters, call.args); } catch (e) { return { error: "Rejected by validation: " + e.message }; }
   const level = cfg.autonomy?.[name] || "auto";
   if (level === "block") return { error: `Blocked by policy: the agent may not call ${name}` };
@@ -231,7 +232,7 @@ async function runAgent(cfg, onEvent) {
   try {
     await emit("user", { text: history.findLast((m) => m.role === "user").content, system: history[0].content, schemas, followup: !!cfg.history });
     for (let step = 1; ; step++) {
-      if (step > (cfg.maxSteps || 12)) { stopped = "cap"; await emit("cap", { maxSteps: cfg.maxSteps || 12 }); break; }
+      if (step > (cfg.maxSteps || 15)) { stopped = "cap"; await emit("cap", { maxSteps: cfg.maxSteps || 15 }); break; }
       await emit("llm_request", { step, messages: history.length, tools: schemas.length, tokens: est(history) + est(schemas),
         breakdown: { system: est(history[0].content), schemas: est(schemas), conversation: est(history.filter((m) => m.role !== "tool").slice(1)), results: est(history.filter((m) => m.role === "tool")) } });
       const turn = await model.next(history, schemas, cfg);                      // 1. ask the model
@@ -516,7 +517,8 @@ function underwritingGraph(opt = {}) {
       intake: async (s, c) => ({ application: await T("get_application", { property_id: s.property_id }, c.cfg), messages: [`intake: loaded application ${s.property_id}`] }),
       router: async (s, c) => {
         const route = opt.router === "llm" ? (await llmJSON(`Classify this home-insurance request. "deep" if it hints at any natural-hazard exposure (water, storms, shaking, the sea), else "standard". Request: "${s.request}". Return {"route": "deep"|"standard"}.`, { route: /water|monsoon|sea|shak|crack|storm|wind|rain|flood|coast|river|quake|cyclone/i.test(s.request) ? "deep" : "standard" }, c.cfg)).value.route : keywordRoute(s.request);
-        return { route, messages: [`router (${opt.router === "llm" ? "LLM" : "keyword rule"}): ${route} path`] };
+        const r2 = /deep/i.test(String(route)) ? "deep" : "standard"; // a live model may answer "Deep" or a sentence
+        return { route: r2, messages: [`router (${opt.router === "llm" ? "LLM" : "keyword rule"}): ${r2} path`] };
       },
       rate_table: async (s) => { const prem = Math.round(s.application.sum_insured * W.rate_table[CITY[s.property_id]] * (1 + W.rates.load) * (1 + W.rates.gst)); return { premium: prem, messages: [`rate_table: ${CITY[s.property_id]} city rate gives ${inr(prem)}`] }; },
       flood: async (s, c) => { const [e, r] = await Promise.all([T("get_elevation", ll(s), c.cfg), T("get_rainfall_history", ll(s), c.cfg)]); return { evidence: { elevation_m: e.elevation_m, wettest_day_mm: r.wettest_day.mm, days_over_100mm: r.days_over_100mm }, messages: [`flood: ${r.wettest_day.mm} mm on ${r.wettest_day.date}, elevation ${e.elevation_m} m`] }; },
