@@ -91,7 +91,7 @@ function Trace(el) {
   return { el, clear: () => el.replaceChildren(), onEvent(ev) {
     switch (ev.type) {
       case "user": if (!ev.followup && ev.system) row("sys", "SYSTEM", h("details", {}, h("summary", {}, "The agent's instructions, written by the developer and sent before the goal on every call. Click to read."), h("pre", {}, ev.system))); row("user", ev.followup ? "FOLLOW-UP" : "GOAL", ev.text); break;
-      case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent ${ev.messages} messages (${ev.messages <= 2 ? "the instructions and the goal" : "the instructions, the goal, and every tool request and result so far"}) and the list of ${ev.tools} tools it may use. About ${ev.tokens.toLocaleString()} tokens.`))); el.scrollTop = el.scrollHeight; break;
+      case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent ${ev.messages} messages (${ev.messages <= 2 ? "the instructions and the goal" : "the instructions, the goal, and every tool request and result so far"}) and the list of ${ev.tools} tools it may use. Size of this request: about ${ev.tokens.toLocaleString()} tokens (rough estimate).`))); el.scrollTop = el.scrollHeight; break;
       case "think": row("think", "THINK", md(ev.text)); break;
       case "tool_call": row("call", "ACT", h("div.line", {}, h("code", {}, ev.call.name), h("span.kind." + (S.TOOLS[ev.call.name]?.kind || "read"), {}, S.TOOLS[ev.call.name]?.kind === "write" ? "changes the world" : "read-only"), ev.parallel && h("span.kind", {}, "in parallel")), h("div.args", {}, argText(ev.call.args) || "no arguments")); break;
       case "retry": row("err", "RETRY", `${ev.call.name} failed (${ev.error}). Attempt ${ev.attempt} of 3; waiting ${ev.wait} ms.`); break;
@@ -107,7 +107,7 @@ function Trace(el) {
 }
 function Meter(el) {
   el.classList.add("meter");
-  return { el, clear: () => (el.textContent = ""), onEvent(ev) { const u = ev.usage; if (u?.ms != null) el.textContent = `${u.calls} model calls · ${u.tools} tool calls · ${(u.in + u.out).toLocaleString()} tokens · ₹${u.cost.toFixed(2)} at an illustrative rate · ${(u.ms / 1000).toFixed(1)} s`; } };
+  return { el, clear: () => (el.textContent = ""), onEvent(ev) { const u = ev.usage; const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`; if (u?.ms != null) el.textContent = `Used so far: ${pl(u.calls, "model call")} · ${pl(u.tools, "tool call")} · ${(u.in + u.out).toLocaleString()} tokens${S.settings.provider === "replay" ? " (estimated)" : " (counted by the provider)"} · ₹${u.cost.toFixed(2)} at an illustrative rate · ${(u.ms / 1000).toFixed(1)} s`; } };
 }
 
 // ---------- hazard map
