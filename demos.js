@@ -101,7 +101,7 @@ DEMOS.push({ id: "demo-3", n: "3", short: "Tools", concept: "Concept 3: tool cal
         if (e.type === "user") { schemas = e.schemas; msg(0, 1, "the question", e.text); }
         if (e.type === "llm_request") k = 0; if (e.type === "llm_request") msg(1, 2, e.step === 1 ? "① question + the tool forms" : "④ the result goes back to the model", e.step === 1 ? { messages: 2, tools: schemas.map((s) => s.name) } : `conversation so far: ${e.messages} messages`);
         if (e.type === "think") msg(2, 2, e.text);
-        if (e.type === "tool_call") msg(2, 1, e.parallel ? `② filled-in form ${++k}: the model sent several at once` : "② a filled-in form (just JSON)", { name: e.call.name, arguments: e.call.args });
+        if (e.type === "tool_call") msg(2, 1, e.call.tampered ? "② a filled-in form, with an impossible latitude (the model gave the right one; this demo multiplied it by 10 to play a hallucination)" : e.parallel ? `② filled-in form ${++k}: the model sent several at once` : "② a filled-in form (just JSON)", { name: e.call.name, arguments: e.call.args });
         if (e.type === "tool_result") { if (/^Rejected by validation|^No such tool/.test(e.result.error || "")) msg(1, 1, "Your code refuses to run it: " + e.result.error, null, "err"); else { msg(1, 3, "③ your code runs the real function"); msg(3, 1, "result", e.result); } }
         if (e.type === "answer") { msg(2, 1, "plain text: the loop ends"); msg(1, 0, "answer", UI.md(e.text)); }
         if (e.type === "error") msg(1, 1, e.message, null, "err");

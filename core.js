@@ -240,6 +240,8 @@ async function runAgent(cfg, onEvent) {
       const turn = await model.next(history, schemas, cfg);                      // 1. ask the model
       usage.calls++; usage.in += turn.usage?.in ?? est(history) + est(schemas); usage.out += turn.usage?.out ?? est(turn.text || "") + est(turn.calls || []);
       const calls = (turn.calls || []).map((c) => ({ ...c, id: c.id || "call_" + ++seq }));
+      // "Model invents a bad argument" with a live model: real models rarely hallucinate on cue, so corrupt the first latitude it sends, and say so.
+      if (cfg.faults?.badArg && model !== MODELS.replay && step === 1) { const c = calls.find((x) => typeof x.args?.latitude === "number"); if (c) { c.args = { ...c.args, latitude: +(c.args.latitude * 10).toFixed(4) }; c.tampered = true; } }
       history.push({ role: "assistant", content: turn.text || "", tool_calls: calls.length ? calls : undefined, raw: turn.raw });
       if (!calls.length) { answer = turn.text; await emit("answer", { text: turn.text }); break; }   // 2. plain text = done
       if (turn.text) await emit("think", { text: turn.text, step });
