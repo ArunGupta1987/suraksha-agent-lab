@@ -82,10 +82,10 @@ tr.flash td { animation: flash 1.4s; } @keyframes flash { from { background: #ff
 .arrow::after { content: ""; position: absolute; right: -2px; bottom: -7px; border: 6px solid transparent; border-left-color: var(--mag); border-right: 0; }
 .msg.back .arrow::after { right: auto; left: -2px; border-left: 0; border-right: 6px solid var(--mag); border-left-color: transparent; }
 .msg.self > * { margin-inline: 6px; } .msg.self .arrow { border: 1.5px dashed var(--brown); border-radius: 6px; padding: 5px; font-weight: 400; font-style: italic; background: #fff; } .msg.self .arrow::after { display: none; }
-.msg.err .arrow { border-color: var(--red); color: var(--red); } .msg pre { font-size: 12px; background: #f2f4eef2; }
+.msg.err .arrow { border-color: var(--red); color: var(--red); } .msg pre { font-size: 12px; background: #f2f4eef2; } .msg > .md { background: #f2f4eef2; border-radius: 6px; padding: 8px; margin-top: 6px; font-size: 14px; }
 
 /* lanes (Demo #5), graph (Demos #8-12) */
-.lanes5 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .lanes5 .panel { padding: 10px; } .lanes5 .trace { max-height: 300px; } .lanes5 .row { grid-template-columns: 1fr; } .lanes5 .badge { justify-self: start; padding: 4px 8px; }
+.lanes5 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .lanes5 .panel { padding: 10px; } .lanes5 .trace { max-height: 300px; } .lanes5 .row { grid-template-columns: 1fr; } .lanes5 .badge { justify-self: start; padding: 4px 8px; }
 .graph svg { width: 100%; height: auto; display: block; } .graph .node rect { fill: #fff; stroke: var(--ink); stroke-width: 1.5; rx: 8; transition: fill .3s; } .graph .node text { font: 600 13px Overpass, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
 .graph .node.llm rect { stroke: var(--mag); stroke-width: 2.5; } .graph .node.human rect { stroke: var(--brown); stroke-dasharray: 5 3; stroke-width: 2.5; } .graph .node.term rect { rx: 18; fill: #e8ebe2; }
 .graph .node.run rect { fill: #ffd23f; } .graph .node.done rect { fill: var(--sea); } .graph .node.wait rect { fill: var(--mag); } .graph .node.wait text { fill: #fff; } .graph .node.dead rect { fill: #fbe9e7; stroke: var(--red); }
@@ -106,7 +106,7 @@ dialog { border: 0; border-radius: 12px; padding: 22px; max-width: min(520px, 94
 
 @media (max-width: 900px) {
   body { grid-template: auto auto 1fr / 1fr; } #rail { display: flex; overflow-x: auto; gap: 4px; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--line); } #rail h2 { display: none; } #rail a { flex: none; white-space: nowrap; } #rail a b { width: auto; }
-  .grid.two, .grid.three { grid-template-columns: 1fr; } .lanes5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .row { grid-template-columns: 70px 1fr; } .lane { font-size: 12px; margin: 0 2px; } .msg pre { font-size: 11px; }
+  .grid.two, .grid.three { grid-template-columns: 1fr; } .lanes5 { grid-template-columns: 1fr; } .row { grid-template-columns: 70px 1fr; } .lane { font-size: 12px; margin: 0 2px; } .msg pre { font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

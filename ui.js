@@ -55,6 +55,9 @@ function say(name, r) {
     default: return short(r);
   }
 }
+// A data object (form fields, tool arguments) as a two-column table with readable labels.
+const label = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const fields = (o, rowCls = "") => h("table.plain", {}, Object.entries(o || {}).map(([k, v]) => h("tr" + rowCls, {}, h("td", {}, label(k)), h("td", {}, typeof v === "object" && v ? JSON.stringify(v) : String(v)))));
 const argText = (a) => Object.entries(a || {}).map(([k, v]) => `${k.replace(/_/g, " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ");
 const app = { pid: localStorage.getItem("suraksha.pid") || "P1", pace: "fast", run: null, cleanup: [], pending: [], stepQ: [] };
 const nextStep = () => { $("#stepBtn").hidden = true; app.stepQ.splice(0).forEach((f) => f()); };
@@ -89,7 +92,7 @@ function Trace(el) {
     switch (ev.type) {
       case "user": row("user", ev.followup ? "FOLLOW-UP" : "GOAL", ev.text); break;
       case "llm_request": el.append(h("div.step", {}, h("b", {}, `Step ${ev.step}: the model decides what to do next`), h("span", {}, `It is sent the conversation so far (${ev.messages} messages) and the list of ${ev.tools} tools it may use. About ${ev.tokens.toLocaleString()} tokens.`))); el.scrollTop = el.scrollHeight; break;
-      case "think": row("think", "THINK", ev.text); break;
+      case "think": row("think", "THINK", md(ev.text)); break;
       case "tool_call": row("call", "ACT", h("div.line", {}, h("code", {}, ev.call.name), h("span.kind." + (S.TOOLS[ev.call.name]?.kind || "read"), {}, S.TOOLS[ev.call.name]?.kind === "write" ? "changes the world" : "read-only"), ev.parallel && h("span.kind", {}, "in parallel")), h("div.args", {}, argText(ev.call.args) || "no arguments")); break;
       case "retry": row("err", "RETRY", `${ev.call.name} failed (${ev.error}). Attempt ${ev.attempt} of 3; waiting ${ev.wait} ms.`); break;
       case "gate": row("gate", "PAUSED", h("code", {}, ev.call.name), " is waiting for a human. ", ev.reasons.join("; ")); break;
@@ -218,7 +221,7 @@ function Inbox(el, opt = {}) {
     const done = (action, by = opt.by || "You (senior underwriter)") => { card.remove(); empty.hidden = !!el.querySelector(".card"); const d = { action, by, note: note.value, ...(action === "edit" && { args: { ...call.args, message: edit.value } }) }; audit.push({ at: new Date().toLocaleTimeString(), tool: call.name, ...d }); opt.onAudit?.(audit); res(d); };
     const card = h("div.card", {}, h("h4", {}, "Approval needed: ", h("code", {}, call.name)), h("ul", {}, reasons.map((r) => h("li", {}, r))),
       q && h("p", {}, `${W.properties[q.property_id].short}: ${inr(q.total_premium)} a year` + (q.discount_pct ? `, after a ${q.discount_pct}% discount` : "") + `. Confidence ${q.confidence}.`),
-      call.name === "submit_plan" ? null : h("pre", {}, JSON.stringify(call.args, null, 2)), edit, note,
+      call.name === "submit_plan" ? null : fields(Object.fromEntries(Object.entries(call.args).filter(([k]) => !(edit && k === "message")))), edit, note,
       h("div.btns", {}, h("button.primary", { type: "button", onclick: () => done("approve") }, "Approve"), edit && h("button", { type: "button", onclick: () => done("edit") }, "Approve with my edit"), h("button.danger", { type: "button", onclick: () => done("reject") }, "Reject")));
     el.append(card); app.pending.push(() => done("reject", "nobody (run stopped)"));
   }); } };
@@ -247,7 +250,7 @@ function GraphView(el, g) {
   api.clear(); return api;
 }
 function StateView(el, g) {
-  const fmt = (v) => (v == null ? "null" : typeof v === "object" ? short(v, 150) : String(v));
+  const fmt = (v) => { if (v == null) return "null"; if (typeof v !== "object") return String(v); const s = Array.isArray(v) ? v.join(", ") || "(empty)" : argText(v); return s.length > 150 ? s.slice(0, 149) + "…" : s; };
   const body = h("tbody"); el.append(h("table.plain", {}, h("thead", {}, h("tr", {}, h("th", {}, "Field"), h("th", {}, "Type"), h("th", {}, "On update"), h("th", {}, "Value"))), body));
   const api = { set(state, changed = []) {
     body.replaceChildren(...Object.keys(g.schema).map((k) => h("tr" + (changed.includes(k) ? ".flash" : ""), {}, h("td", {}, h("code", {}, k)), h("td", {}, h("code", {}, g.schema[k])), h("td", {}, g.reducers[k] || "overwrite"), h("td", {}, k === "messages" && Array.isArray(state[k]) ? h("div", {}, `${state[k].length} message(s)`, h("pre", {}, state[k].join("\n"))) : fmt(state[k])))));
@@ -284,5 +287,5 @@ function boot() {
   dlg.addEventListener("close", () => { if (dlg.returnValue === "save") { keys.forEach((k) => (S.settings[k] = $("#" + k).value.trim())); S.saveSettings(); } });
   addEventListener("hashchange", render); render();
 }
-window.UI = { md, say, h, $, app, pace, startRun, stopRun, runBtn, check, toast, short, Trace, Meter, MapPanel, Evidence, Receipt, Photo, Console, Inbox, GraphView, StateView, DEMOS, render, boot, sparkSVG };
+window.UI = { md, say, fields, h, $, app, pace, startRun, stopRun, runBtn, check, toast, short, Trace, Meter, MapPanel, Evidence, Receipt, Photo, Console, Inbox, GraphView, StateView, DEMOS, render, boot, sparkSVG };
 })();

@@ -60,14 +60,14 @@ DEMOS.push({ id: "demo-2", n: "2", short: "Workflow automation", concept: "Conce
       <circle id="q1" cx="85" cy="150" r="9" fill="#13242e33"/><text x="100" y="154" font-size="12">script</text><circle id="q2" cx="215" cy="150" r="9" fill="#13242e33"/><text x="180" y="132" font-size="12">AI-augmented workflow</text><circle id="q3" cx="235" cy="45" r="9" fill="#13242e33"/><text x="250" y="49" font-size="12">agent</text></svg>` });
     ["q1", "q2", "q3"].forEach((k) => (dots[k] = quad.querySelector("#" + k)));
     el.append(h("div.grid.three", {},
-      h("div.panel.col", {}, h("h3", {}, "1. A clean form"), h("pre", {}, JSON.stringify(W.email_fields, null, 1)),
+      h("div.panel.col", {}, h("h3", {}, "1. A clean form"), UI.fields(W.email_fields),
         runBtn("Run the script", async () => { const t = performance.now(), v = rate(W.email_fields.city, W.email_fields.sum_insured); out1.textContent = `City rate table says ${inr(v)} a year. Same input, same answer, every time.`; score("Script on a form", 0, performance.now() - t, 0, "always", "q1"); }), out1),
       h("div.panel.col", {}, h("h3", {}, "2. A messy broker email"), h("p.muted", {}, W.broker_email),
         bar(runBtn("Run the same script", async () => { out2.replaceChildren(h("div.banner.bad", {}, "Script failed: the email has no field called sum_insured. Fixed rules break when the input varies.")); }, ""),
           runBtn("Model extracts, script prices", async () => { const t = performance.now(); const r = await S.llmJSON(`Extract these fields from the broker email as JSON: applicant, city (full city name), building, floor, year_built (number), construction, storeys (number), sum_insured (number in rupees).\nEmail: ${W.broker_email}`, W.email_fields); const f = r.value, v = rate(f.city, rupees(f.sum_insured));
-            out2.replaceChildren(h("table.plain", {}, Object.entries(f).map(([k, x]) => h("tr", {}, h("td", {}, k), h("td", {}, String(x))))), h("p", {}, `Then the same rate table: ${inr(v)} a year. The path is still fixed by us; the model did one step. (${r.model})`)); score("Workflow with one model step", 1, performance.now() - t, S.costOf({ in: 220, out: 90 }), "nearly always", "q2"); })), out2),
+            out2.replaceChildren(UI.fields(f), h("p", {}, `Then the same rate table: ${inr(v)} a year. The path is still fixed by us; the model did one step. (${r.model})`)); score("Workflow with one model step", 1, performance.now() - t, S.costOf({ in: 220, out: 90 }), "nearly always", "q2"); })), out2),
       h("div.panel.col", {}, h("h3", {}, "3. An unusual case"), h("p.muted", {}, `${p.short}: “${p.notes.slice(0, 120)}” No rate table covers this. Each step needs judgment.`),
-        runBtn("Hand it to the agent", async (signal) => { tr3.clear(); out3.replaceChildren(); const r = await S.runAgent({ signal, propertyId: pid, goal: goal(pid), tools: [...BASIC, "search_guidelines"], guard: { prompt: true } }, async (e) => { tr3.onEvent(e); await pace(e); }); out3.append(h("p", {}, r.answer || "")); score("Agent", r.usage.calls, r.usage.ms, r.usage.cost, "varies run to run", "q3"); }), h("details", {}, h("summary", {}, "Agent trace"), tr3.el), out3)),
+        runBtn("Hand it to the agent", async (signal) => { tr3.clear(); out3.replaceChildren(); const r = await S.runAgent({ signal, propertyId: pid, goal: goal(pid), tools: [...BASIC, "search_guidelines"], guard: { prompt: true } }, async (e) => { tr3.onEvent(e); await pace(e); }); out3.append(UI.md(r.answer || "")); score("Agent", r.usage.calls, r.usage.ms, r.usage.cost, "varies run to run", "q3"); }), h("details", {}, h("summary", {}, "Agent trace"), tr3.el), out3)),
       h("div.grid.two", { style: "margin-top:16px" }, h("div.panel", {}, h("h3", {}, "What each rung costs"), h("table.plain", {}, h("thead", {}, h("tr", {}, h("th", {}, "Approach"), h("th.n", {}, "Model calls"), h("th.n", {}, "Time"), h("th.n", {}, "Cost per run"), h("th", {}, "Same answer?"))), board), h("p.muted", {}, "Cost uses an illustrative token rate.")),
         h("div.panel", {}, h("h3", {}, "Which rung does a problem deserve?"), quad, h("p", {}, "If you can write it as if-statements, write if-statements."))));
   } });
@@ -77,7 +77,7 @@ function Sequence(el) {
   el.classList.add("seq"); el.append(h("div.lanes", {}, ["You", "Your code", "Model", "API"].map((l) => h("div.lane", {}, l))));
   return (from, to, label, payload, cls) => {
     const a = Math.min(from, to), n = Math.abs(to - from) + 1;
-    el.append(h("div.msg" + (to < from ? ".back" : "") + (from === to ? ".self" : "") + (cls ? "." + cls : ""), { style: `--a:${a + 1};--n:${n}` }, h("div.arrow", {}, label), payload != null && h("pre", {}, typeof payload === "string" ? payload : JSON.stringify(payload, null, 1))));
+    el.append(h("div.msg" + (to < from ? ".back" : "") + (from === to ? ".self" : "") + (cls ? "." + cls : ""), { style: `--a:${a + 1};--n:${n}` }, h("div.arrow", {}, label), payload != null && (payload.nodeType ? payload : h("pre", {}, typeof payload === "string" ? payload : JSON.stringify(payload, null, 1)))));
     el.scrollTop = el.scrollHeight;
   };
 }
@@ -97,7 +97,7 @@ DEMOS.push({ id: "demo-3", n: "3", short: "Tools", concept: "Concept 3: tool cal
         if (e.type === "think") msg(2, 2, e.text);
         if (e.type === "tool_call") msg(2, 1, "② a filled-in form (just JSON)", { name: e.call.name, arguments: e.call.args });
         if (e.type === "tool_result") { if (/^Rejected by validation|^No such tool/.test(e.result.error || "")) msg(1, 1, "Your code refuses to run it: " + e.result.error, null, "err"); else { msg(1, 3, "③ your code runs the real function"); msg(3, 1, "result", e.result); } }
-        if (e.type === "answer") { msg(2, 1, "plain text: the loop ends"); msg(1, 0, "answer", e.text); }
+        if (e.type === "answer") { msg(2, 1, "plain text: the loop ends"); msg(1, 0, "answer", UI.md(e.text)); }
         if (e.type === "error") msg(1, 1, e.message, null, "err");
         await pace(e);
       });
@@ -116,7 +116,7 @@ DEMOS.push({ id: "demo-3b", n: "3B", short: "Vision as a tool", concept: "Extens
       h("div.panel", { style: "margin-top:16px" }, h("h3", {}, "Document vision: a scanned, handwritten survey"), h("div.grid.two", {}, h("div", {}, h("div.frame", {}, h("img", { src: sv.img, alt: "Scanned handwritten site survey form" })), h("p.credit", {}, "Fictional form drawn for this demo.")),
         h("div.col", {}, runBtn("Read the form", async () => { fields.replaceChildren(h("p.muted", {}, "Reading…")); const img = S.settings.provider === "replay" ? null : await S.toDataURL(sv.img);
           const r = await S.llmJSON("Read this scanned handwritten site survey form. Return JSON with keys: property, year_built, walls, roof, storeys, cracks_seen, retrofit_certificate, surveyor, date.", sv.fields, { image: img });
-          fields.replaceChildren(h("table.plain", {}, Object.entries(r.value).map(([k, v]) => h("tr.flash", {}, h("td", {}, k), h("td", {}, String(v))))), h("p.muted", {}, r.model), h("div.banner.info", {}, "Handwriting became typed fields a script can use: cracks seen, no retrofit certificate. Guideline G2 now applies.")); }), fields))));
+          fields.replaceChildren(UI.fields(r.value, ".flash"), h("p.muted", {}, r.model), h("div.banner.info", {}, "Handwriting became typed fields a script can use: cracks seen, no retrofit certificate. Guideline G2 now applies.")); }), fields))));
   } });
 
 // ---------- #4 planning
@@ -155,13 +155,13 @@ DEMOS.push({ id: "demo-5", n: "5", short: "Decomposition", concept: "Concept 5: 
     const mono = h("div"), lanes = h("div.lanes5"), synth = Trace(h("div")), rc = Receipt(h("div.panel"), {}), orch = h("p.muted", {}, "Not started.");
     el.append(h("div.grid.two", {}, h("div.panel.col", {}, h("h3", {}, "One big prompt"), h("p.muted", {}, "“Write the underwriting report and recommend a premium.” No tools."),
       runBtn("Ask for the whole report", async () => { mono.replaceChildren(h("p.muted", {}, "…")); const t = await S.chat(`Write a short underwriting report and recommend an annual premium for: ${p.address}. Sum insured ${inr(p.sum_insured)}.`, { script: "monolith", canned, propertyId: pid });
-        const i = t.indexOf(fake); mono.replaceChildren(i < 0 ? h("p", {}, t) : h("p", {}, t.slice(0, i), h("mark", {}, fake), t.slice(i + fake.length)),
+        const i = t.indexOf(fake); mono.replaceChildren(i < 0 ? UI.md(t) : h("p", {}, t.slice(0, i), h("mark", {}, fake), t.slice(i + fake.length)),
           h("div.banner.bad", {}, i < 0 ? "No tool was available, so every number here came from the model's memory. None of it can be traced." : "Replay shows a recorded example of a typical one-shot answer. The highlighted source does not exist, and the premium was never calculated.")); }, ""), mono),
       h("div.panel.col", {}, h("h3", {}, "Orchestrator, four workers, one synthesis"), orch,
         runBtn("Split the job", async (signal) => {
           lanes.replaceChildren(); synth.clear(); rc.clear(); orch.textContent = "Orchestrator: four independent questions, one per peril, run side by side.";
           const evs = await Promise.all(Object.entries(PERILS).map(async ([peril, tools]) => {
-            const t = Trace(h("div")), ok = h("p.muted"); lanes.append(h("div.panel", {}, h("h4", {}, peril + " specialist"), t.el, ok));
+            const t = Trace(h("div")), ok = h("p.muted"); lanes.append(h("div.panel", {}, h("h4", {}, peril[0].toUpperCase() + peril.slice(1) + " specialist"), t.el, ok));
             const r = await S.runAgent({ signal, propertyId: pid, script: "worker", peril, tools, system: `You are the ${peril} risk specialist for a home insurer. Use only your tools. Reply with one short sentence giving your finding and its basis.`, goal: `Assess ${peril} risk for the property at latitude ${p.lat}, longitude ${p.lon}.` }, async (e) => { if (e.type !== "llm_request" && e.type !== "user") t.onEvent(e); await pace(e); });
             const ev = S.evidenceFrom(r.history, pid); delete ev.property_id;
             ok.textContent = Object.keys(ev).length ? `✓ Checked: ${Object.keys(ev).length} evidence value(s) traced to tool results.` : "✗ No usable evidence returned."; return ev;
@@ -217,8 +217,8 @@ DEMOS.push({ id: "demo-7", n: "7", short: "Human in the loop", concept: "Concept
         await pace(e);
       });
     }), g1, g2, down),
-      h("div.grid.three", {}, h("div.col", {}, h("div.panel", {}, h("h3", {}, "Autonomy dial, per tool"), dialEl), h("div.panel.sea", {}, h("p", {}, "Gate what is irreversible, customer-facing or above a money threshold. Automate what is cheap and reversible, and audit it later. Some gates are code and ignore the dial: bind always stops when a quote breaks guideline G1."))),
-        h("div.panel.col", {}, h("h3", {}, "What the agent is doing"), trace.el, meter.el),
+      h("div.grid.two", {}, h("div.panel", {}, h("h3", {}, "Autonomy dial, per tool"), dialEl), h("div.panel.sea", {}, h("p", {}, "Gate what is irreversible, customer-facing or above a money threshold. Automate what is cheap and reversible, and audit it later. Some gates are code and ignore the dial: bind always stops when a quote breaks guideline G1."))),
+      h("div.grid.two", { style: "margin-top:16px" }, h("div.panel.col", {}, h("h3", {}, "What the agent is doing"), trace.el, meter.el),
         h("div.col", {}, h("div.panel", {}, h("h3", {}, "Waiting for your approval"), inboxEl), h("div.panel", {}, h("h3", {}, "Review queue and exceptions"), queue), h("div.panel", {}, h("h3", {}, "Audit trail"), auditEl))),
       h("div.banner.bad", { style: "margin-top:16px" }, "A pending approval here lives in this tab's memory. Reload the page while one is waiting and it is gone. Demo #12 fixes that."));
   } });
