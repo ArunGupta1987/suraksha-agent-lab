@@ -13,28 +13,28 @@ DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: wh
   watch: "A bare model cannot see this property, the weather record or our rates. Ask it for a premium anyway, several times, and compare with the calculator.",
   render(el, { pid, p }) {
     const prompt = `What is the annual home-insurance premium for this property? ${p.address}. Sum insured ${inr(p.sum_insured)}. Answer in one or two sentences with one rupee figure.`;
-    const list = h("ol.answers"), fig = h("div.fig"), truthEl = h("p"), vals = []; let truth = null;
+    const list = h("ol.answers"), fig = h("div.fig", { style: "min-height:92px" }), truthEl = h("p"), vals = []; let truth = null;
     // Live answers restate the sum insured and often give a range ("₹8,000 to ₹20,000"): skip any figure that is not a plausible premium, average a range.
     const parse = (t) => { const v = [...t.matchAll(/(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d+)?)\s*(lakh|crore)?/gi)].map((m) => ({ x: parseFloat(m[1].replace(/,/g, "")) * (/lakh/i.test(m[2] || "") ? 1e5 : /crore/i.test(m[2] || "") ? 1e7 : 1), at: m.index, end: m.index + m[0].length })).filter((m) => m.x > 0 && m.x < p.sum_insured * 0.5);
       return !v.length ? null : v[1] && /^\s*(to|and|–|-)\s*$/i.test(t.slice(v[0].end, v[1].at)) ? (v[0].x + v[1].x) / 2 : v[0].x; };
-    // Position left to right is the premium. Dots only stack upward when two answers would overlap; height carries no other meaning.
+    // A single number line: each answer is a short pink tick on the axis. Only left-to-right position means anything.
     const draw = () => {
-      const w = fig.clientWidth || 600, max = Math.max(truth || 0, ...vals.filter(Boolean), 1) * 1.15, x = (v) => 24 + (v / max) * (w - 48);
+      const w = fig.clientWidth || 600, max = Math.max(truth || 0, ...vals.filter(Boolean), 1) * 1.15, x = (v) => 24 + (v / max) * (w - 48), Y = 62;
       const p10 = 10 ** Math.floor(Math.log10(max / 4)), step = [1, 2, 5, 10].find((m) => m * p10 >= max / 4) * p10, ticks = [];
       for (let t = 0; t <= max; t += step) ticks.push(t);
-      const placed = [], dots = vals.map((v, i) => { if (v == null) return ""; const cx = x(v); let lv = 0; while (lv < 4 && placed.some((d) => d.lv === lv && Math.abs(d.cx - cx) < 20)) lv++; placed.push({ cx, lv });
-        return `<g><title>Answer ${i + 1}: ${inr(v)}</title><circle cx="${cx}" cy="${88 - lv * 20}" r="9" fill="#d6127e"/><text x="${cx}" y="${92 - lv * 20}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${i + 1}</text></g>`; }).join("");
+      const placed = [], marks = vals.map((v, i) => { if (v == null) return ""; const cx = x(v); let lv = 0; while (lv < 2 && placed.some((d) => d.lv === lv && Math.abs(d.cx - cx) < 12)) lv++; placed.push({ cx, lv });
+        return `<g><title>Answer ${i + 1}: ${inr(v)}</title><line x1="${cx}" x2="${cx}" y1="${Y - 14}" y2="${Y}" stroke="#d6127e" stroke-width="3" stroke-opacity=".8"/><text x="${cx}" y="${Y - 18 - lv * 12}" text-anchor="middle" font-size="11" font-weight="700" fill="#d6127e">${i + 1}</text></g>`; }).join("");
       const tx = truth && x(truth), right = tx > w - 140;
-      fig.innerHTML = `<svg><line x1="24" x2="${w - 24}" y1="100" y2="100" stroke="#13242e" stroke-width="1.5"/>`
-        + ticks.map((t) => `<line x1="${x(t)}" x2="${x(t)}" y1="100" y2="105" stroke="#13242e"/><text x="${x(t)}" y="120" text-anchor="middle" font-size="12">${inr(t)}</text>`).join("")
-        + (truth ? `<line x1="${tx}" x2="${tx}" y1="22" y2="106" stroke="#13242e" stroke-width="3"/><text x="${tx + (right ? -6 : 6)}" y="30" text-anchor="${right ? "end" : "start"}" font-size="12" font-weight="700">Calculator ${inr(truth)}</text>` : "") + dots + `</svg>`;
+      fig.innerHTML = `<svg><line x1="24" x2="${w - 24}" y1="${Y}" y2="${Y}" stroke="#13242e" stroke-width="1.5"/>`
+        + ticks.map((t) => `<line x1="${x(t)}" x2="${x(t)}" y1="${Y}" y2="${Y + 5}" stroke="#13242e"/><text x="${x(t)}" y="${Y + 20}" text-anchor="middle" font-size="12">${inr(t)}</text>`).join("")
+        + (truth ? `<line x1="${tx}" x2="${tx}" y1="${Y - 50}" y2="${Y + 4}" stroke="#13242e" stroke-width="3"/><text x="${tx + (right ? -6 : 6)}" y="${Y - 46}" text-anchor="${right ? "end" : "start"}" font-size="12" font-weight="700">Calculator ${inr(truth)}</text>` : "") + marks + `</svg>`;
     };
     const ro = new ResizeObserver(draw); ro.observe(fig); app.cleanup.push(() => ro.disconnect());
-    S.referenceArgs(pid, false).then((a) => { truth = S.priceQuote(a).total_premium; truthEl.textContent = `Left to right is the premium each answer gave; the number in a dot matches the answer list. Dots stack only when answers are close together. Black line: the calculator on real evidence, ${inr(truth)}.`; draw(); });
+    S.referenceArgs(pid, false).then((a) => { truth = S.priceQuote(a).total_premium; truthEl.textContent = `Each pink tick is one answer, placed at the premium it gave; the number above it matches the answer list. Black line: the calculator on real evidence, ${inr(truth)}.`; draw(); });
     const ask = (n) => async (signal) => { for (let i = 0; i < n && !signal.aborted; i++) { let t; try { t = await S.chat(prompt, { script: "jar", propertyId: pid }); } catch (e) { t = "Error: " + e.message; } const v = parse(t); vals.push(v); list.append(h("li", {}, UI.md(t), v == null && h("em", {}, " (no figure given)"))); draw(); } };
     const limits = [["Frozen knowledge", "It knows nothing after its training cutoff and nothing private to us.", "Retrieval and memory", "demo-11"], ["No access", "It cannot query a database, call an API or look at a map.", "Tools", "demo-3"], ["Cannot act", "It only writes text. It can describe binding a policy; it cannot bind one.", "Tools behind human gates", "demo-7"], ["Stateless", "Every call starts from nothing. “Memory” is the app resending the history.", "State and checkpoints", "demo-12"], ["Probabilistic", "Same question, different answer. It is a guesser, not a calculator.", "Loops with guards", "demo-6"]];
     el.append(h("div.grid.two", {}, h("div.panel.col", {}, h("h3", {}, "A bare model, no tools"), h("p.muted", {}, prompt), bar(runBtn("Ask once", ask(1)), runBtn("Ask 5 times", ask(5), "")), list),
-      h("div.col", {}, h("div.panel", {}, h("h3", {}, "Each dot is one answer"), fig, truthEl, h("p.muted", {}, "A model may also decline to guess. Both outcomes are the same limit: it has no way to know.")),
+      h("div.col", {}, h("div.panel", {}, h("h3", {}, "Each pink tick is one answer"), fig, truthEl, h("p.muted", {}, "A model may also decline to guess. Both outcomes are the same limit: it has no way to know.")),
         h("div.panel", {}, h("h3", {}, "Five limits, and the module that fixes each"), h("table.plain", {}, limits.map(([a, b, c, d]) => h("tr", {}, h("td", {}, h("b", {}, a), h("br"), b), h("td", {}, h("a", { href: "#" + d }, c)))))))));
   } });
 
