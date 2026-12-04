@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suraksha Agent Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#demo-0">Suraksha <span>agent lab</span></a>
+  <label>Property <select id="prop"></select></label>
+  <label>Model <select id="engine"></select></label>
+  <label>Pace <select id="pace"><option value="fast">Fast</option><option value="slow">Slow</option><option value="step">Step by step</option></select></label>
+  <button id="stopBtn" type="button">Stop</button>
+  <button id="settingsBtn" type="button">Settings</button>
+</header>
+<nav id="rail" aria-label="Concepts"></nav>
+<main id="main"></main>
+<button id="stepBtn" type="button" hidden>Next step (Space)</button>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Live model settings</h2>
+    <p>Replay needs no key. To call a real model, paste a key here. Keys stay in this browser tab and are sent only to Google or OpenAI.</p>
+    <label>Gemini API key <input id="geminiKey" type="password" autocomplete="off"></label>
+    <label>Gemini model <input id="geminiModel" type="text"></label>
+    <label>OpenAI API key <input id="openaiKey" type="password" autocomplete="off"></label>
+    <label>OpenAI model <input id="openaiModel" type="text"></label>
+    <p class="muted">Illustrative cost rate used in the meters: &#8377;25 per million input tokens, &#8377;200 per million output tokens.</p>
+    <div class="btns"><button class="primary" value="save">Save</button><button value="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script src="data-snapshot.js"></script>
+<script src="data.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="core.js"></script>
+<script src="ui.js"></script>
+<script src="demos.js"></script>
+<script src="demos2.js"></script>
+</body>
+</html>
