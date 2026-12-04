@@ -243,8 +243,8 @@ async function runAgent(cfg, onEvent) {
       if (turn.text) await emit("think", { text: turn.text, step });
       for (const c of calls) await emit("tool_call", { call: c, step, parallel: calls.length > 1 });
       const results = await Promise.all(calls.map((c) => execTool(c, cfg, emit)));       // 3. OUR code runs the tools
+      usage.tools += calls.length; // all of them have run; the trace then shows the results one at a time
       for (let i = 0; i < calls.length; i++) {
-        usage.tools++;
         history.push({ role: "tool", tool_call_id: calls[i].id, name: calls[i].name, content: JSON.stringify(results[i]) }); // 4. results go back
         await emit("tool_result", { call: calls[i], result: results[i], step });
       }
