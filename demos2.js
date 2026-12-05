@@ -44,10 +44,10 @@ function graphLab(el, { pid }, mode) {
       timeline();
       if (r.status === "interrupted") return approval(r.payload);
       const s = r.state, kw = S.keywordRoute(s.request);
-      out.replaceChildren(h("div.banner." + (s.route === "standard" && /water|monsoon|flood/i.test(s.request) ? "bad" : "good"), {}, s.route === "standard" ? `Standard path: city rate table, ${inr(s.premium)}. No hazard check was run.` : `Deep path: ${inr(s.premium)}` + (s.policy_no ? `, policy ${s.policy_no}` + (s.approved_by ? ` approved by ${s.approved_by}.` : ".") : s.approved === false ? ". Rejected by the underwriter; nothing was bound." : ".")),
+      out.replaceChildren(h("div", {}, h("div.banner." + (s.route === "standard" && /water|monsoon|flood/i.test(s.request) ? "bad" : "good"), {}, s.route === "standard" ? `Standard path: city rate table, ${inr(s.premium)}. No hazard check was run.` : `Deep path: ${inr(s.premium)}` + (s.policy_no ? `, policy ${s.policy_no}` + (s.approved_by ? ` approved by ${s.approved_by}.` : ".") : s.approved === false ? ". Rejected by the underwriter; nothing was bound." : ".")),
         mode === 9 && h("p.muted", {}, `The keyword rule looks for: flood, cyclone, earthquake, quake, coast, river. On this request it says “${kw}”.`),
         mode === 10 && h("p." + (opt.reducerBug ? "flag" : "muted"), {}, `messages in state at the end: ${s.messages.length}.` + (opt.reducerBug ? " The history was overwritten at every step. Only the last message survived." : " Each node appended; nothing was lost.")),
-        mode !== 10 && h("details", {}, h("summary", {}, "Messages in state"), h("pre", {}, s.messages.join("\n"))));
+        mode !== 10 && h("details", {}, h("summary", {}, "Messages in state"), h("pre", {}, s.messages.join("\n")))));
     };
     const approval = (pl, late) => out.replaceChildren(h("div.inbox", {}, h("div.card", {}, h("h4", {}, late ? "This approval was already waiting when you opened the page" : "The workflow has paused for approval"), h("p", {}, `${pl.property}: ${inr(pl.premium)} a year (${pl.quote_id}).`), h("ul", {}, pl.reasons.map((r) => h("li", {}, r))),
       h("p.muted", {}, mode === 12 ? "The paused state is stored in this browser, not in a running program. Close this tab, come back later, and it will still be here." : "Demo #12 shows how this pause survives a restart."),

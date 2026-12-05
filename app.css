@@ -121,3 +121,4 @@ h2.part { font-size: 19px; margin: 22px 0 10px; } h2.part:first-child { margin-t
 .runs.r30 { grid-template-columns: repeat(15, 1fr); max-width: 300px; } ul.slips { padding-left: 18px; margin: 6px 0 0; } ul.slips li { margin: 4px 0; }
 .trace > .tainted { background: #fff4e5; box-shadow: inset 3px 0 0 var(--brown); } .trace > .slip { background: #fde2e1; box-shadow: inset 3px 0 0 var(--red); } .slipnote { color: var(--red); font-weight: 700; margin-top: 4px; font-size: 13.5px; }
 table.plain tr.diff td { background: #fff4e5; } table.plain tr.diff td:first-child { font-weight: 700; }
+table.state td:first-child { white-space: nowrap; width: 1%; } table.state td:first-child .muted { font-size: 12.5px; } table.state td:last-child { overflow-wrap: anywhere; } table.state pre { white-space: pre-wrap; overflow-wrap: anywhere; }
