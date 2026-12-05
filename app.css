@@ -28,7 +28,7 @@ code, pre { font-family: var(--mono); font-size: 13px; } pre { margin: 6px 0 0; 
 main { padding: 20px clamp(14px, 3vw, 36px) 80px; max-width: 1500px; }
 .head { margin-bottom: 16px; } .kicker { color: var(--brown); font-weight: 600; font-size: 14px; }
 h1 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.1; font-weight: 800; text-wrap: balance; } h1 .num { color: var(--mag); }
-.watch { max-width: 75ch; margin-top: 6px; } .colab { font-size: 13px; color: var(--brown); margin-top: 4px; }
+.watch { max-width: 75ch; margin-top: 6px; }
 h3 { font-size: 17px; margin-bottom: 8px; } h4 { font-size: 14px; margin-bottom: 6px; color: #13242ecc; }
 .bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 12px 0; } .bar label { display: flex; gap: 6px; align-items: center; font-size: 15px; }
 .bar input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--mag); }
@@ -116,3 +116,4 @@ dialog { border: 0; border-radius: 12px; padding: 22px; max-width: min(520px, 94
 .md { line-height: 1.5; } .md h4 { font-size: 15px; margin: 10px 0 2px; } .md h4:first-child { margin-top: 0; } .md p { margin: 4px 0; } .md ul, .md ol { margin: 4px 0 6px; padding-left: 22px; } .md li { margin: 2px 0; }
 .answers li .md p:first-child { margin-top: 0; }
 .row.sys .badge { border: 1.5px dashed var(--ink); background: #fff; } .row.sys summary { color: #13242ebb; font-size: 13.5px; }
+.runs { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 360px; margin: 10px 0 6px; } .runs i { aspect-ratio: 1; border-radius: 2px; background: #1f7a4d; } .runs i.bad { background: var(--red); } ol.try { padding-left: 20px; } ol.try li { margin: 6px 0; }

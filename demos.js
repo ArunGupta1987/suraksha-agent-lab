@@ -9,7 +9,7 @@ const bar = (...k) => h("div.bar", {}, ...k);
 window.LAB = { HAZ, BASIC, FULL, goal, bar };
 
 // ---------- #0 the sealed jar
-DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: what a language model is, and what it cannot do", title: "Ask the jar", colab: "A",
+DEMOS.push({ id: "demo-0", n: "0", short: "The sealed jar", concept: "Part 0: what a language model is, and what it cannot do", title: "Ask the jar",
   watch: "A bare model cannot see this property, the weather record or our rates. Ask it for a premium anyway, several times, and compare with the calculator.",
   render(el, { pid, p }) {
     const prompt = `What is the annual home-insurance premium for this property? ${p.address}. Sum insured ${inr(p.sum_insured)}. Answer in one or two sentences with one rupee figure.`;
@@ -87,7 +87,7 @@ function Sequence(el) {
     el.scrollTop = el.scrollHeight;
   };
 }
-DEMOS.push({ id: "demo-3", n: "3", short: "Tools", concept: "Concept 3: tool calling gives the model hands", title: "Agent X-ray: one tool call, slowed down", colab: "B",
+DEMOS.push({ id: "demo-3", n: "3", short: "Tools", concept: "Concept 3: tool calling gives the model hands", title: "Agent X-ray: one tool call, slowed down",
   watch: "Follow one question through four steps. The model never runs anything: it fills in a form, and your code decides whether and how to run it. Set Pace to Step by step.",
   render(el, { pid, p }) {
     const seqEl = h("div.panel"), form = h("div"), lazy = check("Lazy tool description", false, () => drawForm()), bad = check("Model invents a bad argument", false);
@@ -112,7 +112,7 @@ DEMOS.push({ id: "demo-3", n: "3", short: "Tools", concept: "Concept 3: tool cal
   } });
 
 // ---------- #3B multimodal: the agent can see
-DEMOS.push({ id: "demo-3b", n: "3B", short: "Vision as a tool", concept: "Extension: a vision model is one more tool", title: "Site eyes", colab: "B2",
+DEMOS.push({ id: "demo-3b", n: "3B", short: "Vision as a tool", concept: "Extension: a vision model is one more tool", title: "Site eyes",
   watch: "Numbers do not show the building. The agent sends the site photo to a vision model, gets structured findings back, and the price moves. Then it reads a handwritten survey.",
   render(el, { pid }) {
     const wrap = h("div"), con = Console(wrap, { pid, photo: true, satellite: true });
@@ -180,16 +180,19 @@ DEMOS.push({ id: "demo-5", n: "5", short: "Decomposition", concept: "Concept 5: 
   } });
 
 // ---------- #6 multi-step execution
-DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Concept 6: the loop, and the engineering it demands", title: "ReAct console", colab: "C",
-  watch: "Think, act, observe, repeat. Then break it: a loop that never ends, an API that goes down, a bind that is sent twice. Each guard is ordinary code around the model.",
+DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Concept 6: the loop, and the engineering it demands", title: "ReAct console",
+  watch: "An agent is a loop: think, act, observe, repeat. Every extra step is another chance to go wrong, so a long loop needs guards. Run it once, then switch on one fault at a time and watch the guard (ordinary code, not the model) catch it.",
   render(el, { pid }) {
     const wrap = h("div"), con = Console(wrap, { pid }), ping = check("Model gets stuck in a loop"), out = check("Weather API is down"), dbl = check("Bind is sent twice");
     const cap = h("select", { "aria-label": "Maximum model calls" }, [6, 8, 12].map((n) => h("option", { value: n, ...(n === 12 && { selected: true }) }, n)));
-    const fig = h("div.fig", { style: "min-height:190px" }), slider = h("input", { type: "range", min: 0.8, max: 0.99, step: 0.01, value: 0.95, "aria-label": "Success rate per step", style: "width:160px" }), cap2 = h("p"), log = h("div"); let n = 10;
+    const fig = h("div.fig", { style: "min-height:190px" }), slider = h("input", { type: "range", min: 0.8, max: 0.99, step: 0.01, value: 0.95, "aria-label": "Success rate per step", style: "width:160px" }), cap2 = h("p"), log = h("div"), runs = h("div.runs"); let n = 10;
+    const order = Array.from({ length: 100 }, (_, i) => i).sort(() => Math.random() - 0.5); // which of the 100 squares fail first
     const draw = () => { const pr = +slider.value, w = fig.clientWidth || 400, hh = 170, x = (i) => 34 + ((i - 1) / 19) * (w - 50), y = (v) => 10 + (1 - v) * (hh - 34);
       fig.innerHTML = `<svg><line x1="34" y1="${y(0)}" x2="${w - 16}" y2="${y(0)}" stroke="#13242e"/><line x1="34" y1="${y(1)}" x2="34" y2="${y(0)}" stroke="#13242e"/><text x="28" y="${y(1) + 4}" font-size="11" text-anchor="end">100%</text><text x="28" y="${y(0.5) + 4}" font-size="11" text-anchor="end">50%</text><text x="${x(1)}" y="${hh - 6}" font-size="11" text-anchor="middle">1 step</text><text x="${x(20)}" y="${hh - 6}" font-size="11" text-anchor="end">20 steps</text>
         <polyline fill="none" stroke="#a8551b" stroke-width="3" points="${Array.from({ length: 20 }, (_, i) => `${x(i + 1)},${y(pr ** (i + 1))}`).join(" ")}"/><circle cx="${x(Math.min(n, 20))}" cy="${y(pr ** Math.min(n, 20))}" r="7" fill="#d6127e"/></svg>`;
-      cap2.textContent = `If each step is right ${Math.round(pr * 100)}% of the time, a ${n}-step task succeeds ${Math.round(pr ** n * 100)}% of the time.`; };
+      const k = Math.round(100 * pr ** n), ok = new Set(order.slice(0, k));
+      runs.replaceChildren(...Array.from({ length: 100 }, (_, i) => h("i" + (ok.has(i) ? "" : ".bad"))));
+      cap2.textContent = `Each step is right ${Math.round(pr * 100)}% of the time. Run a ${n}-step task 100 times: only about ${k} runs get every step right (green). The other ${100 - k} contain at least one mistake (red).`; };
     slider.oninput = draw; const ro = new ResizeObserver(draw); ro.observe(fig); app.cleanup.push(() => ro.disconnect());
     el.append(bar(runBtn("Run the loop", async (signal) => {
       con.clear(); log.replaceChildren();
@@ -199,12 +202,18 @@ DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Conc
       log.replaceChildren(h("details", {}, h("summary", {}, `Audit log: the full transcript, ${audit.length} messages. Every thought, call and result, in order.`), h("pre", {}, JSON.stringify(audit, null, 1))),
         h("button", { type: "button", onclick: (e) => navigator.clipboard.writeText(JSON.stringify(audit, null, 1)).then(() => (e.target.textContent = "Copied"), () => UI.toast("Copy was blocked by the browser")) }, "Copy transcript"));
     }), ping, out, dbl, h("label", {}, "Stop after ", cap, " model calls")), wrap,
-      h("div.grid.two", { style: "margin-top:16px" }, h("div.panel", {}, h("h3", {}, "Errors compound"), fig, bar(h("label", {}, "Per-step success ", slider)), cap2, h("p.muted", {}, "The dot marks the number of steps in your last run.")), h("div.panel.col", {}, h("h3", {}, "The transcript is a free audit trail"), log, h("p.muted", {}, "Human approval is switched off in this demo. Demo #7 adds it."))));
+      h("div.grid.two", { style: "margin-top:16px" }, h("div.panel", {}, h("h3", {}, "Why long loops need guards: errors compound"), h("p.muted", {}, "This panel is arithmetic, not a replay of your run. It uses the number of steps your last run took (10 until you run it)."), runs, cap2, bar(h("label", {}, "Chance each step is right ", slider)), fig, h("p.muted", {}, "The curve: chance of a perfect run against the number of steps. The dot is your last run.")),
+        h("div.col", {}, h("div.panel", {}, h("h3", {}, "What to try, one at a time"), h("ol.try", {},
+          h("li", {}, "Run with nothing ticked. Each THINK, ACT, OBSERVE round is one step of the loop."),
+          h("li", {}, h("b", {}, "Model gets stuck in a loop: "), "it keeps asking for the same data. A red STOPPED row shows our step cap cutting it off."),
+          h("li", {}, h("b", {}, "Weather API is down: "), "red RETRY rows show our code waiting and trying again. The run still finishes."),
+          h("li", {}, h("b", {}, "Bind is sent twice: "), "the second bind_policy result returns the same policy number. No second policy is created."))),
+          h("div.panel.col", {}, h("h3", {}, "The transcript is a free audit trail"), log, h("p.muted", {}, "Human approval is switched off in this demo. Demo #7 adds it.")))));
     draw();
   } });
 
 // ---------- #7 human in the loop
-DEMOS.push({ id: "demo-7", n: "7", short: "Human in the loop", concept: "Concept 7: engineering the human back in, deliberately", title: "Underwriter desk", colab: "D", best: "P4",
+DEMOS.push({ id: "demo-7", n: "7", short: "Human in the loop", concept: "Concept 7: engineering the human back in, deliberately", title: "Underwriter desk", best: "P4",
   watch: "Set the autonomy dial per tool, then run. Risky calls stop and wait for you. Try the GIFT City office (approval gate), the Mumbai chawl (hidden instruction), and a feed outage (the agent escalates).",
   render(el, { pid }) {
     const LV = { auto: "Acts on its own", notify: "Acts, then tells a human", approve: "Drafts and waits for approval", block: "Not allowed" };

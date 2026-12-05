@@ -265,8 +265,7 @@ function render() {
   const d = DEMOS.find((x) => x.id === location.hash.slice(1)) || DEMOS[0], i = DEMOS.indexOf(d), body = h("div");
   $("#rail").replaceChildren(h("h2", {}, "The agent, one module at a time"), ...DEMOS.map((x, j) => h("a" + (j === i ? ".on" : j < i ? ".built" : ""), { href: "#" + x.id, ...(j === i && { "aria-current": "page" }) }, h("b", {}, x.n), x.short)));
   $("#main").replaceChildren(h("div.head", {}, h("p.kicker", {}, d.concept), h("h1", {}, h("span.num", {}, isNaN(parseInt(d.n)) ? "" : "Demo #" + d.n + " "), d.title), h("p.watch", {}, d.watch),
-    d.best && d.best !== app.pid && h("button.link", { type: "button", onclick: () => { app.pid = d.best; $("#prop").value = d.best; render(); } }, `This demo is best with the ${W.properties[d.best].short}. Switch to it.`),
-    d.colab && h("p.colab", {}, `Optional Python version: Colab notebook, section ${d.colab}.`)), body);
+    d.best && d.best !== app.pid && h("button.link", { type: "button", onclick: () => { app.pid = d.best; $("#prop").value = d.best; render(); } }, `This demo is best with the ${W.properties[d.best].short}. Switch to it.`)), body);
   localStorage.setItem("suraksha.pid", app.pid);
   d.render(body, { pid: app.pid, p: W.properties[app.pid] });
   $("#rail .on")?.scrollIntoView({ block: "nearest", inline: "center" }); window.scrollTo(0, 0);

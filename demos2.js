@@ -66,13 +66,13 @@ function graphLab(el, { pid }, mode) {
   };
   build();
 }
-DEMOS.push({ id: "demo-9", n: "9", short: "Graph workflows", concept: "Concept 9: control flow you can draw", title: "Underwriting graph", colab: "E",
+DEMOS.push({ id: "demo-9", n: "9", short: "Graph workflows", concept: "Concept 9: control flow you can draw", title: "Underwriting graph",
   watch: "The same underwriting job as a graph: nodes are steps, edges are the allowed routes. Send the second request through a keyword router, then through a model router.", render: (el, c) => graphLab(el, c, 9) });
-DEMOS.push({ id: "demo-10", n: "10", short: "State", concept: "Concept 10: the single object the whole workflow shares", title: "State inspector", colab: "E",
+DEMOS.push({ id: "demo-10", n: "10", short: "State", concept: "Concept 10: the single object the whole workflow shares", title: "State inspector",
   watch: "Each node reads the state and returns only what it changed. Watch fields flash as nodes write them. Then switch on the classic bug and watch the message history vanish. Slow pace helps.", render: (el, c) => graphLab(el, c, 10) });
 
 // ---------- #11 memory
-DEMOS.push({ id: "demo-11", n: "11", short: "Memory", concept: "Concept 11: models never remember; systems do", title: "Memory inspector", colab: "F", best: "P3",
+DEMOS.push({ id: "demo-11", n: "11", short: "Memory", concept: "Concept 11: models never remember; systems do", title: "Memory inspector", best: "P3",
   watch: "Run the Mandvi villa without long-term memory, then with it. Only the second agent learns that we already insure three villas on that beach. Then test what one conversation remembers.",
   render(el, { pid, p }) {
     const mem = check("Long-term memory tools (customer history, portfolio)"), stuff = check("Anti-pattern: paste the whole store into every prompt");
@@ -108,7 +108,7 @@ DEMOS.push({ id: "demo-11", n: "11", short: "Memory", concept: "Concept 11: mode
           h("div.panel.sea", {}, h("p", {}, "The context window is RAM: fast, limited, wiped between conversations. The store is disk: large, persistent, read on purpose. Long-term memory is retrieval pointed at your own history.")))));
   } });
 
-DEMOS.push({ id: "demo-12", n: "12", short: "Checkpointing", concept: "Concept 12: state that survives, and approvals that can wait", title: "Save points", colab: "G", best: "P4",
+DEMOS.push({ id: "demo-12", n: "12", short: "Checkpointing", concept: "Concept 12: state that survives, and approvals that can wait", title: "Save points", best: "P4",
   watch: "Every step leaves a save point in this browser's storage. Rewind to one, change the state, replay. Then pause for approval, close the tab, come back: the approval is still waiting.", render: (el, c) => graphLab(el, c, 12) });
 
 // ---------- #13 MCP
