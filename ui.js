@@ -250,10 +250,10 @@ function GraphView(el, g) {
   api.clear(); return api;
 }
 function StateView(el, g) {
-  const fmt = (v) => { if (v == null) return "null"; if (typeof v !== "object") return String(v); const s = Array.isArray(v) ? v.join(", ") || "(empty)" : argText(v); return s.length > 150 ? s.slice(0, 149) + "…" : s; };
-  const body = h("tbody"); el.append(h("table.plain.state", {}, h("thead", {}, h("tr", {}, h("th", {}, "Field (type, on update)"), h("th", {}, "Value"))), body));
+  const fmt = (v) => { if (v == null) return "null"; if (typeof v !== "object") return String(v); const s = Array.isArray(v) ? v.join(", ") || "(empty)" : argText(v); return s.length > 90 ? s.slice(0, 89) + "…" : s; };
+  const body = h("tbody"); el.append(h("table.plain.state", {}, h("thead", {}, h("tr", {}, h("th", {}, "Field"), h("th", {}, "Type · on update"), h("th", {}, "Value"))), body));
   const api = { set(state, changed = []) {
-    body.replaceChildren(...Object.keys(g.schema).map((k) => h("tr" + (changed.includes(k) ? ".flash" : ""), {}, h("td", {}, h("code", {}, k), h("div.muted", {}, h("code", {}, g.schema[k]), " · ", g.reducers[k] || "overwrite")), h("td", {}, k === "messages" && Array.isArray(state[k]) ? h("div", {}, `${state[k].length} message(s)`, h("pre", {}, state[k].join("\n"))) : fmt(state[k])))));
+    body.replaceChildren(...Object.keys(g.schema).map((k) => h("tr" + (changed.includes(k) ? ".flash" : ""), {}, h("td", {}, h("code", {}, k)), h("td.muted", {}, h("code", {}, g.schema[k]), " · ", g.reducers[k] || "overwrite"), h("td", {}, k === "messages" && Array.isArray(state[k]) ? h("div", {}, `${state[k].length} message(s)`, h("pre", {}, state[k].join("\n"))) : fmt(state[k])))));
   }, onEvent(ev) { if (ev.type === "node_end") api.set(ev.state, Object.keys(ev.update || {})); if (ev.type === "resume") api.set(ev.state); if (ev.type === "checkpoint" && ev.cp.step === 0) api.set(ev.cp.state); } };
   api.set(g.initial); return api;
 }

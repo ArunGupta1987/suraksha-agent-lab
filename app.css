@@ -121,4 +121,7 @@ h2.part { font-size: 19px; margin: 22px 0 10px; } h2.part:first-child { margin-t
 .runs.r30 { grid-template-columns: repeat(15, 1fr); max-width: 300px; } ul.slips { padding-left: 18px; margin: 6px 0 0; } ul.slips li { margin: 4px 0; }
 .trace > .tainted { background: #fff4e5; box-shadow: inset 3px 0 0 var(--brown); } .trace > .slip { background: #fde2e1; box-shadow: inset 3px 0 0 var(--red); } .slipnote { color: var(--red); font-weight: 700; margin-top: 4px; font-size: 13.5px; }
 table.plain tr.diff td { background: #fff4e5; } table.plain tr.diff td:first-child { font-weight: 700; }
-table.state td:first-child { white-space: nowrap; width: 1%; } table.state td:first-child .muted { font-size: 12.5px; } table.state td:last-child { overflow-wrap: anywhere; } table.state pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+table.state td:not(:last-child) { white-space: nowrap; width: 1%; } table.state td.muted { font-size: 11.5px; } table.state td:last-child { overflow-wrap: anywhere; } table.state pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.grid.two.lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .grid.lab .stick { position: sticky; top: 64px; }
+table.state { font-size: 13px; } table.state td, table.state th { padding: 3px 6px; } table.state pre { max-height: 7.5em; overflow: auto; font-size: 11.5px; margin: 2px 0 0; }
+@media (max-width: 900px) { .grid.two.lab { grid-template-columns: 1fr; } .grid.lab .stick { position: static; } table.state td.muted { white-space: normal; } }
