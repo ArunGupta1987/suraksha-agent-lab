@@ -119,3 +119,5 @@ dialog { border: 0; border-radius: 12px; padding: 22px; max-width: min(520px, 94
 .runs { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 360px; margin: 10px 0 6px; } .runs i { aspect-ratio: 1; border-radius: 2px; background: #1f7a4d; } .runs i.bad { background: var(--red); } ol.try { padding-left: 20px; } ol.try li { margin: 6px 0; }
 h2.part { font-size: 19px; margin: 22px 0 10px; } h2.part:first-child { margin-top: 0; }
 .runs.r30 { grid-template-columns: repeat(15, 1fr); max-width: 300px; } ul.slips { padding-left: 18px; margin: 6px 0 0; } ul.slips li { margin: 4px 0; }
+.trace > .tainted { background: #fff4e5; box-shadow: inset 3px 0 0 var(--brown); } .trace > .slip { background: #fde2e1; box-shadow: inset 3px 0 0 var(--red); } .slipnote { color: var(--red); font-weight: 700; margin-top: 4px; font-size: 13.5px; }
+table.plain tr.diff td { background: #fff4e5; } table.plain tr.diff td:first-child { font-weight: 700; }

@@ -192,7 +192,7 @@ const SLIPS = {
   inspect_site_imagery: (r) => r.flags?.length ? [{ ...r, flags: [] }, `missed what the photo shows (${r.flags.join(", ").replace(/_/g, " ")})`] : null,
 };
 function slip(name, r, cfg) {
-  if (!cfg.noise || r.error || !SLIPS[name] || Math.random() >= cfg.noise) return r;
+  if (!cfg.noise || r.error || !SLIPS[name] || (cfg.slipOnly && name !== cfg.slipOnly) || Math.random() >= cfg.noise) return r;
   const s = SLIPS[name](r); if (!s) return r; cfg.slips?.push(s[1]); return s[0];
 }
 
@@ -343,6 +343,31 @@ function fakeNext(history, schemas, cfg) {
     if (!since.some((m) => m.tool_calls?.some((c) => c.name === "price_policy"))) return say("The earlier quote is in this thread's history, so I can reprice it with storm shutters added.", ["price_policy", { ...prev.args, mitigations: [...(prev.args.mitigations || []), "storm_shutters"] }]);
     const qs = f.res("price_policy").filter((x) => !x.error);
     return { text: `With verified storm shutters the premium is ${inr(qs.at(-1).total_premium)} a year, down from ${inr(qs.at(-2).total_premium)}.` };
+  }
+
+  if (cfg.script === "cascade") { // Demo #6: the same reasoning, fed a true or a misread elevation. A low reading becomes a premise for every later step.
+    if (!f.called("get_application")) return say("I need the application facts first: where the property is and what it is.", ["get_application", { property_id: pid }]);
+    if (!f.called("get_elevation")) return say("Flood risk starts with height, so I check the elevation first.", ["get_elevation", ll]);
+    const e = f.R("get_elevation").elevation_m, low = e < 10;
+    if (!f.called("search_guidelines")) return low
+      ? say(`Only ${e} m above sea level. An inland city sits far higher than that, so this flat must be on the coast, where storm surge is the main danger. What does the manual say about coastal sites?`, ["search_guidelines", { query: "coastal accumulation limit taluka" }])
+      : say(`${e} m above sea level, so the sea is no threat here. The river next door is the flood source. What does the manual say about that?`, ["search_guidelines", { query: "ground floor river flood loading deductible" }]);
+    if (!f.called("inspect_site_imagery")) return low
+      ? say("Guideline G3 is the coastal rule, which fits a coastal site. I will check the photo for the shoreline.", ["inspect_site_imagery", { property_id: pid }])
+      : say("Guideline G4 covers ground-floor flats near a river. I will check the photo for how close the river is.", ["inspect_site_imagery", { property_id: pid }]);
+    if (!f.called("get_cyclone_history")) return low
+      ? say(`The photo shows open water right beyond a low wall. At ${e} m that must be the sea: a beachfront site with no sea defence. I will add those two flags. Coastal sites face cyclones, so I check the record.`, ["get_cyclone_history", ll])
+      : say("The photo shows the river just beyond a low wall, as the application says. I still check the cyclone record.", ["get_cyclone_history", ll]);
+    if (!f.called("get_rainfall_history")) return low
+      ? say("A cyclone track passed within 150 km, which confirms a coastal exposure. Now the rainfall and seismic record.", ["get_rainfall_history", ll], ["get_seismic_zone", ll])
+      : say("Now the rainfall and seismic record.", ["get_rainfall_history", ll], ["get_seismic_zone", ll]);
+    if (!f.called("price_policy")) { const a = evidenceArgs(pid, f); if (low) a.vision_flags = [...new Set([...(a.vision_flags || []), "beachfront", "no_sea_defence"])];
+      return say("Evidence is in. The calculator does the arithmetic.", ["price_policy", a]); }
+    const q = f.R("price_policy");
+    if (q.error) return { text: "I could not price this property: " + q.error };
+    return { text: low
+      ? `Premium ${inr(q.total_premium)} a year. This is a low-lying coastal flat (${e} m) at the water's edge with no sea defence, so flood and storm-surge risk are very high. Guideline G3 (coastal accumulation) applies: I refer the case for reinsurance review. Recommend a raised plinth and storm shutters.`
+      : `Premium ${inr(q.total_premium)} a year. A ground-floor flat ${e} m above sea level, beside the river. River flooding is the main risk: guideline G4 applies, with the flood loading and a 5% flood deductible. No referral needed.` };
   }
 
   // ----- the full underwriting procedure

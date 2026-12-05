@@ -181,7 +181,7 @@ DEMOS.push({ id: "demo-5", n: "5", short: "Decomposition", concept: "Concept 5: 
 
 // ---------- #6 multi-step execution
 DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Concept 6: the loop, and the engineering it demands", title: "ReAct console",
-  watch: "An agent is a loop: think, act, observe, repeat. Part 1: watch one run, then break it on purpose and see ordinary code catch each fault. Part 2: run the agent 30 times with a small chance of a slip at each step, and see how often the final premium is still right.",
+  watch: "An agent is a loop: think, act, observe, repeat. Part 1: watch one run and break it on purpose. Part 2: follow one misread number through a whole run. Part 3: run the agent 30 times and count how often the premium survives small slips.",
   render(el, { pid }) {
     const wrap = h("div"), con = Console(wrap, { pid }), ping = check("Model gets stuck in a loop"), out = check("Weather API is down"), dbl = check("Bind is sent twice");
     const cap = h("select", { "aria-label": "Maximum model calls" }, [6, 8, 12].map((n) => h("option", { value: n, ...(n === 12 && { selected: true }) }, n)));
@@ -195,7 +195,28 @@ DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Conc
     const once = async (tools, noise, signal) => { const cfg = { signal, propertyId: pid, goal: goal(pid), tools, offline: true, gatesOff: true, guard: { prompt: true }, noise, slips: [] };
       const r = await S.runAgent(cfg), m = r.history.findLast((x) => x.role === "tool" && x.name === "price_policy"), q = m && JSON.parse(m.content);
       return { prem: q?.total_premium ?? null, slips: cfg.slips }; };
-    const pct = (v, t) => `${v > t ? "+" : "−"}${Math.abs(Math.round(((v - t) / t) * 100))}%`;
+    const pct = (v, t) => (v === t ? "same" : `${v > t ? "+" : "−"}${Math.abs(Math.round(((v - t) / t) * 100))}%`);
+    // Part 2: one slip, followed through. Same agent, same property, twice; only the second misreads the elevation.
+    const tA = Trace(h("div")), tB = Trace(h("div")), cmp = h("div");
+    const what = (r) => { const calls = r.history.flatMap((m) => m.tool_calls || []), res = (n) => r.history.filter((m) => m.role === "tool" && m.name === n).map((m) => JSON.parse(m.content));
+      const a = calls.filter((c) => c.name === "price_policy").at(-1)?.args || {}, q = res("price_policy").filter((x) => !x.error).at(-1);
+      return { elev: a.elevation_m != null ? a.elevation_m + " m" : "not used", gl: [...new Set(res("search_guidelines").flatMap((x) => x.passages || []).map((g) => g.id + " " + g.title))].join(", ") || "none",
+        flags: (a.vision_flags || []).map((x) => x.replace(/_/g, " ")).join(", ") || "none", prem: q?.total_premium, call: /refer the case/i.test(r.answer || "") ? "Refer the case for review" : "Quote it" }; };
+    const cascade = runBtn("Run it twice: clean, then with one slip", async (signal) => {
+      tA.clear(); tB.clear(); cmp.replaceChildren();
+      const base = { signal, propertyId: "P1", goal: goal("P1"), tools: FULL, script: "cascade", offline: true, gatesOff: true, guard: { prompt: true }, slipOnly: "get_elevation" }, cfgB = { ...base, noise: 1, slips: [] };
+      let tainted = false;
+      const [a, b] = await Promise.all([S.runAgent({ ...base, noise: 0 }, async (e) => { tA.onEvent(e); await pace(e); }),
+        S.runAgent(cfgB, async (e) => { tB.onEvent(e); const last = tB.el.lastElementChild;
+          if (tainted && last && !last.classList.contains("slip")) last.classList.add("tainted");
+          if (!tainted && e.type === "tool_result" && e.call.name === "get_elevation" && cfgB.slips.length) { tainted = true; last.classList.add("slip"); last.querySelector(".body")?.append(h("div.slipnote", {}, `The slip: the agent ${cfgB.slips[0]}. Every row below is built on it.`)); }
+          await pace(e); })]);
+      const A = what(a), B = what(b), rows = [["Elevation it believed", "elev"], ["Manual rules it pulled", "gl"], ["Photo flags it priced", "flags"], ["Its decision", "call"]];
+      cmp.replaceChildren(h("table.plain", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Clean run"), h("th", {}, "One slip"))),
+        rows.map(([l, k]) => h("tr" + (A[k] !== B[k] ? ".diff" : ""), {}, h("td", {}, l), h("td", {}, A[k]), h("td", {}, B[k]))),
+        h("tr" + (A.prem !== B.prem ? ".diff" : ""), {}, h("td", {}, "Premium"), h("td", {}, A.prem ? inr(A.prem) : "n/a"), h("td", {}, B.prem ? `${inr(B.prem)} (${pct(B.prem, A.prem)})` : "n/a"))),
+        h("div.banner.bad", {}, `One misread number early on changed the rules it looked up, how it read the photo, the flags it priced and its final decision. The premium moved only ${A.prem && B.prem ? pct(B.prem, A.prem) : "a little"}, because the calculator is plain code with caps; the agent's judgement is what went wrong.`));
+    });
     const experiment = runBtn("Run 30 quotes of each job", async (signal) => {
       const q = +rate.value; results.replaceChildren(h("p.muted", {}, "Running 60 quotes…")); theory.textContent = "";
       const panels = [];
@@ -225,7 +246,11 @@ DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Conc
           h("li", {}, h("b", {}, "Bind is sent twice: "), "the second bind_policy result returns the same policy number. No second policy is created."))),
         h("div.panel.col", {}, h("h3", {}, "The transcript is a free audit trail"), log, h("p.muted", {}, "Human approval is switched off in this demo. Demo #7 adds it."))),
       wrap,
-      h("h2.part", {}, "Part 2: errors compound"),
+      h("h2.part", {}, "Part 2: one slip, followed through"),
+      h("div.panel", {}, h("p", {}, "Errors compound because every step builds on the ones before it. Here the agent quotes the Riverfront flat twice. The second time it misreads one number, the elevation. Watch every later step treat that wrong number as true."),
+        bar(cascade, h("span.muted", {}, "Always uses the Riverfront flat. Replay shows a scripted agent that reasons from whatever it reads; with a live model the same slip is injected and the rest is the model's own doing.")),
+        h("div.grid.two", {}, h("div.col", {}, h("h4", {}, "Clean run"), tA.el), h("div.col", {}, h("h4", {}, "Same run, one misread number"), tB.el)), cmp),
+      h("h2.part", {}, "Part 3: small slips, many runs"),
       h("div.panel", {}, h("p", {}, "Each lookup has a small chance of a slip: a number misread, a cyclone missed, a photo detail overlooked. The agent cannot tell, so the slip flows into the premium. The full job has more steps, so more chances for one slip to spoil the answer."),
         bar(experiment, h("label", {}, "Chance of a slip at each lookup ", rate, " ", rateLbl)), results, theory));
   } });
