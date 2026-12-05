@@ -181,6 +181,21 @@ function validate(schema, args) {
 }
 const schemasFor = (names, lazy) => names.map((n) => (lazy && TOOLS[n].lazy ? TOOLS[n].lazy : { name: n, description: TOOLS[n].description, parameters: TOOLS[n].parameters }));
 
+// ---------- Demo 6's "slip" fault: with a small chance, one lookup is misread. Each is a realistic slip; together they compound.
+const ZONE_DOWN = { II: "II", III: "II", IV: "III", V: "IV" };
+const SLIPS = {
+  get_elevation: (r) => { const e = r.elevation_m < 10 ? Math.max(10, r.elevation_m * 10) : r.elevation_m / 10; // a slipped decimal point
+    return [{ ...r, elevation_m: e }, `read the elevation as ${e} m, not ${r.elevation_m} m`]; },
+  get_rainfall_history: (r) => [{ ...r, wettest_day: { ...r.wettest_day, mm: Math.round(r.wettest_day.mm / 10) } }, `read the wettest day as ${Math.round(r.wettest_day.mm / 10)} mm, not ${r.wettest_day.mm} mm`],
+  get_seismic_zone: (r) => r.zone === "II" ? null : [{ ...r, zone: ZONE_DOWN[r.zone] }, `read the seismic zone as ${ZONE_DOWN[r.zone]}, not ${r.zone}`],
+  get_cyclone_history: (r) => r.within_150km ? [{ ...r, within_150km: 0 }, `missed ${r.within_150km === 1 ? "a nearby cyclone track" : r.within_150km + " nearby cyclone tracks"}`] : [{ ...r, within_150km: 1 }, "counted a cyclone that never came near"],
+  inspect_site_imagery: (r) => r.flags?.length ? [{ ...r, flags: [] }, `missed what the photo shows (${r.flags.join(", ").replace(/_/g, " ")})`] : null,
+};
+function slip(name, r, cfg) {
+  if (!cfg.noise || r.error || !SLIPS[name] || Math.random() >= cfg.noise) return r;
+  const s = SLIPS[name](r); if (!s) return r; cfg.slips?.push(s[1]); return s[0];
+}
+
 // ---------- executing one tool call: validate, gate, run, retry. The model never reaches this code.
 async function execTool(call, cfg, emit) {
   const name = cfg.lazy ? Object.keys(TOOLS).find((n) => TOOLS[n].lazy?.name === call.name) || call.name : call.name;
@@ -204,7 +219,7 @@ async function execTool(call, cfg, emit) {
   }
   for (let attempt = 1; ; attempt++) {
     try {
-      const out = await tool.run(args, cfg, { approvedBy });
+      const out = slip(name, await tool.run(args, cfg, { approvedBy }), cfg);
       if (level === "notify") await emit("notify", { call, result: out });
       return out;
     } catch (e) {
@@ -545,6 +560,6 @@ async function referenceArgs(pid, vision = true) { // evidence from saved data, 
   return { property_id: pid, elevation_m: e.elevation_m, wettest_day_mm: r.wettest_day.mm, days_over_100mm: r.days_over_100mm, hot_days_per_year: r.days_over_42C_per_year, seismic_zone: z.zone, cyclones_within_150km: cy.within_150km,
     ...(vision && { vision_flags: [...new Set(W.vision[pid].findings.filter((x) => x.flag && x.confidence >= 0.6).map((x) => x.flag))] }) };
 }
-window.S = { evidenceFrom, referenceArgs, W, SNAP, TOOLS, MODELS, settings, saveSettings, sleep, inr, est, costOf, COST, km, densify, scorePerils, priceQuote, searchGuidelines, validate, schemasFor, systemPrompt,
+window.S = { SLIPS, evidenceFrom, referenceArgs, W, SNAP, TOOLS, MODELS, settings, saveSettings, sleep, inr, est, costOf, COST, km, densify, scorePerils, priceQuote, searchGuidelines, validate, schemasFor, systemPrompt,
   runAgent, execTool, chat, llmJSON, visionFindings, toDataURL, runGraph, underwritingGraph, keywordRoute, localSaver, quotes, policies, outbox, CITY, pretty };
 })();

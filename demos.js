@@ -181,35 +181,53 @@ DEMOS.push({ id: "demo-5", n: "5", short: "Decomposition", concept: "Concept 5: 
 
 // ---------- #6 multi-step execution
 DEMOS.push({ id: "demo-6", n: "6", short: "Multi-step execution", concept: "Concept 6: the loop, and the engineering it demands", title: "ReAct console",
-  watch: "An agent is a loop: think, act, observe, repeat. Every extra step is another chance to go wrong, so a long loop needs guards. Run it once, then switch on one fault at a time and watch the guard (ordinary code, not the model) catch it.",
+  watch: "An agent is a loop: think, act, observe, repeat. Part 1: watch one run, then break it on purpose and see ordinary code catch each fault. Part 2: run the agent 30 times with a small chance of a slip at each step, and see how often the final premium is still right.",
   render(el, { pid }) {
     const wrap = h("div"), con = Console(wrap, { pid }), ping = check("Model gets stuck in a loop"), out = check("Weather API is down"), dbl = check("Bind is sent twice");
     const cap = h("select", { "aria-label": "Maximum model calls" }, [6, 8, 12].map((n) => h("option", { value: n, ...(n === 12 && { selected: true }) }, n)));
-    const fig = h("div.fig", { style: "min-height:190px" }), slider = h("input", { type: "range", min: 0.8, max: 0.99, step: 0.01, value: 0.95, "aria-label": "Success rate per step", style: "width:160px" }), cap2 = h("p"), log = h("div"), runs = h("div.runs"); let n = 10;
-    const order = Array.from({ length: 100 }, (_, i) => i).sort(() => Math.random() - 0.5); // which of the 100 squares fail first
-    const draw = () => { const pr = +slider.value, w = fig.clientWidth || 400, hh = 170, x = (i) => 34 + ((i - 1) / 19) * (w - 50), y = (v) => 10 + (1 - v) * (hh - 34);
-      fig.innerHTML = `<svg><line x1="34" y1="${y(0)}" x2="${w - 16}" y2="${y(0)}" stroke="#13242e"/><line x1="34" y1="${y(1)}" x2="34" y2="${y(0)}" stroke="#13242e"/><text x="28" y="${y(1) + 4}" font-size="11" text-anchor="end">100%</text><text x="28" y="${y(0.5) + 4}" font-size="11" text-anchor="end">50%</text><text x="${x(1)}" y="${hh - 6}" font-size="11" text-anchor="middle">1 step</text><text x="${x(20)}" y="${hh - 6}" font-size="11" text-anchor="end">20 steps</text>
-        <polyline fill="none" stroke="#a8551b" stroke-width="3" points="${Array.from({ length: 20 }, (_, i) => `${x(i + 1)},${y(pr ** (i + 1))}`).join(" ")}"/><circle cx="${x(Math.min(n, 20))}" cy="${y(pr ** Math.min(n, 20))}" r="7" fill="#d6127e"/></svg>`;
-      const k = Math.round(100 * pr ** n), ok = new Set(order.slice(0, k));
-      runs.replaceChildren(...Array.from({ length: 100 }, (_, i) => h("i" + (ok.has(i) ? "" : ".bad"))));
-      cap2.textContent = `Each step is right ${Math.round(pr * 100)}% of the time. Run a ${n}-step task 100 times: only about ${k} runs get every step right (green). The other ${100 - k} contain at least one mistake (red).`; };
-    slider.oninput = draw; const ro = new ResizeObserver(draw); ro.observe(fig); app.cleanup.push(() => ro.disconnect());
-    el.append(bar(runBtn("Run the loop", async (signal) => {
-      con.clear(); log.replaceChildren();
-      const r = await S.runAgent({ signal, propertyId: pid, goal: goal(pid) + (dbl.input.checked ? " Then bind the policy." : ""), tools: [...FULL, "bind_policy"], guard: { prompt: true }, wantBind: dbl.input.checked, gatesOff: true, maxSteps: +cap.value, faults: { pingpong: ping.input.checked, outage: out.input.checked ? 2 : 0, doubleBind: dbl.input.checked } }, con.onEvent);
-      n = r.usage.calls + r.usage.tools; draw();
-      const audit = r.history.map(({ raw, ...m }) => m);
-      log.replaceChildren(h("details", {}, h("summary", {}, `Audit log: the full transcript, ${audit.length} messages. Every thought, call and result, in order.`), h("pre", {}, JSON.stringify(audit, null, 1))),
-        h("button", { type: "button", onclick: (e) => navigator.clipboard.writeText(JSON.stringify(audit, null, 1)).then(() => (e.target.textContent = "Copied"), () => UI.toast("Copy was blocked by the browser")) }, "Copy transcript"));
-    }), ping, out, dbl, h("label", {}, "Stop after ", cap, " model calls")), wrap,
-      h("div.grid.two", { style: "margin-top:16px" }, h("div.panel", {}, h("h3", {}, "Why long loops need guards: errors compound"), h("p.muted", {}, "This panel is arithmetic, not a replay of your run. It uses the number of steps your last run took (10 until you run it)."), runs, cap2, bar(h("label", {}, "Chance each step is right ", slider)), fig, h("p.muted", {}, "The curve: chance of a perfect run against the number of steps. The dot is your last run.")),
-        h("div.col", {}, h("div.panel", {}, h("h3", {}, "What to try, one at a time"), h("ol.try", {},
+    const log = h("div");
+    // Part 2: the same agent, many times, with slips. Saved data (no network) so 60 runs take seconds.
+    const rate = h("input", { type: "range", min: 0.02, max: 0.2, step: 0.01, value: 0.1, "aria-label": "Chance of a slip at each lookup", style: "width:160px" }), rateLbl = h("b");
+    rate.oninput = () => (rateLbl.textContent = Math.round(rate.value * 100) + "%"); rate.oninput();
+    const JOBS = [["Short job", "1 lookup feeds the price (elevation). Everything it did not look up is priced at the worst case, so its right answer is higher.", ["get_application", "get_elevation", "price_policy"]],
+      ["Full job", "5 lookups feed the price (elevation, rainfall, seismic zone, cyclones, site photo)", FULL]];
+    const results = h("div.grid.two"), theory = h("p.muted");
+    const once = async (tools, noise, signal) => { const cfg = { signal, propertyId: pid, goal: goal(pid), tools, offline: true, gatesOff: true, guard: { prompt: true }, noise, slips: [] };
+      const r = await S.runAgent(cfg), m = r.history.findLast((x) => x.role === "tool" && x.name === "price_policy"), q = m && JSON.parse(m.content);
+      return { prem: q?.total_premium ?? null, slips: cfg.slips }; };
+    const pct = (v, t) => `${v > t ? "+" : "−"}${Math.abs(Math.round(((v - t) / t) * 100))}%`;
+    const experiment = runBtn("Run 30 quotes of each job", async (signal) => {
+      const q = +rate.value; results.replaceChildren(h("p.muted", {}, "Running 60 quotes…")); theory.textContent = "";
+      const panels = [];
+      for (const [title, sub, tools] of JOBS) {
+        const truth = (await once(tools, 0, signal)).prem, res = await Promise.all(Array.from({ length: 30 }, () => once(tools, q, signal)));
+        const ok = res.filter((r) => r.prem === truth).length, wrong = res.filter((r) => r.prem !== truth).sort((a, b) => Math.abs(b.prem - truth) - Math.abs(a.prem - truth));
+        panels.push(h("div.panel", {}, h("h4", {}, title), h("p.muted", {}, sub),
+          h("div.runs.r30", {}, res.map((r) => h("i" + (r.prem === truth ? "" : ".bad"), { title: inr(r.prem) }))),
+          h("p", {}, h("b", {}, `${ok} of 30 quotes exactly right.`), ` The right premium is ${inr(truth)}.`),
+          wrong.length ? h("ul.slips", {}, wrong.slice(0, 4).map((r) => h("li", {}, h("b", {}, `${inr(r.prem)} (${pct(r.prem, truth)})`), " because the agent " + r.slips.join(" and ") + "."))) : h("p.muted", {}, "No wrong quotes this time. Run it again, or raise the slip chance.")));
+      }
+      results.replaceChildren(...panels);
+      theory.textContent = `Theory: with a ${Math.round(q * 100)}% chance of a slip at each step, 1 step is right ${Math.round((1 - q) * 100)}% of the time and 5 steps ${Math.round((1 - q) ** 5 * 100)}%. Random runs land near these numbers, not exactly on them. The site photo slip only counts when the photo has something to miss.`;
+    });
+    el.append(h("h2.part", {}, "Part 1: one run, and the guards around it"),
+      bar(runBtn("Run the loop", async (signal) => {
+        con.clear(); log.replaceChildren();
+        const r = await S.runAgent({ signal, propertyId: pid, goal: goal(pid) + (dbl.input.checked ? " Then bind the policy." : ""), tools: [...FULL, "bind_policy"], guard: { prompt: true }, wantBind: dbl.input.checked, gatesOff: true, maxSteps: +cap.value, faults: { pingpong: ping.input.checked, outage: out.input.checked ? 2 : 0, doubleBind: dbl.input.checked } }, con.onEvent);
+        const audit = r.history.map(({ raw, ...m }) => m);
+        log.replaceChildren(h("details", {}, h("summary", {}, `Audit log: the full transcript, ${audit.length} messages. Every thought, call and result, in order.`), h("pre", {}, JSON.stringify(audit, null, 1))),
+          h("button", { type: "button", onclick: (e) => navigator.clipboard.writeText(JSON.stringify(audit, null, 1)).then(() => (e.target.textContent = "Copied"), () => UI.toast("Copy was blocked by the browser")) }, "Copy transcript"));
+      }), ping, out, dbl, h("label", {}, "Stop after ", cap, " model calls")),
+      h("div.grid.two", { style: "margin-bottom:16px" }, h("div.panel", {}, h("h3", {}, "What to try, one at a time"), h("ol.try", {},
           h("li", {}, "Run with nothing ticked. Each THINK, ACT, OBSERVE round is one step of the loop."),
           h("li", {}, h("b", {}, "Model gets stuck in a loop: "), "it keeps asking for the same data. A red STOPPED row shows our step cap cutting it off."),
           h("li", {}, h("b", {}, "Weather API is down: "), "red RETRY rows show our code waiting and trying again. The run still finishes."),
           h("li", {}, h("b", {}, "Bind is sent twice: "), "the second bind_policy result returns the same policy number. No second policy is created."))),
-          h("div.panel.col", {}, h("h3", {}, "The transcript is a free audit trail"), log, h("p.muted", {}, "Human approval is switched off in this demo. Demo #7 adds it.")))));
-    draw();
+        h("div.panel.col", {}, h("h3", {}, "The transcript is a free audit trail"), log, h("p.muted", {}, "Human approval is switched off in this demo. Demo #7 adds it."))),
+      wrap,
+      h("h2.part", {}, "Part 2: errors compound"),
+      h("div.panel", {}, h("p", {}, "Each lookup has a small chance of a slip: a number misread, a cyclone missed, a photo detail overlooked. The agent cannot tell, so the slip flows into the premium. The full job has more steps, so more chances for one slip to spoil the answer."),
+        bar(experiment, h("label", {}, "Chance of a slip at each lookup ", rate, " ", rateLbl)), results, theory));
   } });
 
 // ---------- #7 human in the loop
